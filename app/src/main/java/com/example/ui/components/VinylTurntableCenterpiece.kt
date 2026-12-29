@@ -58,6 +58,7 @@ import com.example.audio.AlbumArtCacheManager
 import com.example.audio.AudioTrack
 import com.example.audio.rememberLazyAlbumArt
 import com.example.ui.theme.LedActiveOrange
+import com.example.ui.theme.LocalVinylColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
@@ -83,8 +84,10 @@ fun VinylAlbumCenterpiece(
     modifier: Modifier = Modifier,
     vinylSpeedRpm: Int = 33,
     powerSavingEnabled: Boolean = false,
-    showAlbumArtOnVinyl: Boolean = true
+    showAlbumArtOnVinyl: Boolean = true,
+    isLandscape: Boolean = false
 ) {
+    val colors = LocalVinylColors.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
@@ -127,9 +130,17 @@ fun VinylAlbumCenterpiece(
             .testTag("vinyl_album_centerpiece")
     ) {
         val containerWidth = maxWidth
-        val albumSize = (containerWidth * 0.77f).coerceAtMost(320.dp)
+        val albumSize = if (isLandscape) {
+            minOf(maxHeight * 0.92f, containerWidth * 0.72f).coerceIn(100.dp, 340.dp)
+        } else {
+            (containerWidth * 0.77f).coerceAtMost(320.dp)
+        }
         val vinylDiameter = albumSize * 0.90f
-        val vinylOffsetX = (containerWidth - vinylDiameter - 2.dp).coerceAtLeast(albumSize * 0.35f)
+        val vinylOffsetX = if (isLandscape) {
+            (albumSize * 0.42f).coerceAtMost((containerWidth - vinylDiameter - 4.dp).coerceAtLeast(albumSize * 0.18f))
+        } else {
+            (containerWidth - vinylDiameter - 2.dp).coerceAtLeast(albumSize * 0.35f)
+        }
         val vinylOffsetY = (albumSize - vinylDiameter) / 2f
 
         val vinylDiameterPx = with(density) { vinylDiameter.toPx().roundToInt().coerceAtLeast(2) }
@@ -147,6 +158,7 @@ fun VinylAlbumCenterpiece(
             modifier = Modifier
                 .fillMaxWidth()
                 .size(width = containerWidth, height = albumSize)
+                .align(Alignment.Center)
         ) {
             // 1. Peeking Spinning Vinyl Record Disc (rotated on GPU via graphicsLayer, zero recomposition)
             Canvas(
@@ -167,8 +179,8 @@ fun VinylAlbumCenterpiece(
                     .size(albumSize)
                     .align(Alignment.CenterStart)
                     .shadow(elevation = 14.dp, clip = false)
-                    .background(Color(0xFF121212))
-                    .border(width = 0.8.dp, color = Color(0xFF2A2A2A))
+                    .background(colors.albumFrameBg)
+                    .border(width = 0.8.dp, color = colors.albumFrameBorder)
                     .aspectRatio(1f)
                     .testTag("album_cover_card")
             ) {
@@ -241,8 +253,8 @@ private fun DrawScope.drawMinimalPureVectorVinylLabel(
     vinylSpeedRpm: Int,
     textMeasurer: TextMeasurer
 ) {
-    val w = size.width
-    val h = size.height
+    val w = size.width.coerceAtLeast(1f)
+    val h = size.height.coerceAtLeast(1f)
     val center = Offset(w / 2f, h / 2f)
 
     // Matte dark cardboard die-cut jacket
@@ -306,7 +318,7 @@ private fun DrawScope.drawMinimalPureVectorVinylLabel(
  */
 private fun DrawScope.drawStaticVinylDisc() {
     val center = Offset(size.width / 2f, size.height / 2f)
-    val outerRadius = size.minDimension / 2f
+    val outerRadius = (size.minDimension / 2f).coerceAtLeast(1f)
 
     // Base deep vinyl black disc
     drawCircle(
@@ -399,17 +411,23 @@ private fun DrawScope.drawStaticVinylDisc() {
 @Composable
 fun TonearmOverlay(
     isPlaying: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    heightDp: androidx.compose.ui.unit.Dp = 270.dp,
+    widthDp: androidx.compose.ui.unit.Dp = 96.dp
 ) {
+    val colors = LocalVinylColors.current
     val armAngleState = animateFloatAsState(
         targetValue = if (isPlaying) 0f else -8.5f,
         animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
         label = "tonearmAngle"
     )
+    val scaleFactor = (heightDp.value / 270f).coerceIn(0.55f, 1.15f)
+    val pivotYDp = (38f * scaleFactor).dp
+    val baseRadiusDp = (21f * scaleFactor).dp
 
     Box(
         modifier = modifier
-            .size(width = 96.dp, height = 270.dp)
+            .size(width = widthDp, height = heightDp)
             .testTag("tonearm_overlay_canvas")
     ) {
         // 1. Static gimbal base housing cached once via drawWithCache
@@ -417,12 +435,12 @@ fun TonearmOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
-                    val pivotCenter = Offset(size.width * 0.56f, 38.dp.toPx())
-                    val baseRadius = 21.dp.toPx()
+                    val pivotCenter = Offset(size.width * 0.56f, pivotYDp.toPx())
+                    val baseRadius = baseRadiusDp.toPx().coerceAtLeast(4f)
                     val baseShadowR = baseRadius + 2.dp.toPx()
                     val baseShadowCenter = Offset(pivotCenter.x, pivotCenter.y + 2.dp.toPx())
                     val baseBrush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF2E2E2E), Color(0xFF151515), Color(0xFF0D0D0D)),
+                        colors = listOf(colors.tonearmBaseTop, colors.tonearmBaseMid, colors.tonearmBaseBottom),
                         center = pivotCenter,
                         radius = baseRadius
                     )
@@ -430,7 +448,7 @@ fun TonearmOverlay(
                     val innerStroke = Stroke(width = 1.2.dp.toPx())
                     onDrawBehind {
                         drawCircle(
-                            color = Color(0xFF050505),
+                            color = colors.tonearmBaseShadow,
                             radius = baseShadowR,
                             center = baseShadowCenter
                         )
@@ -440,13 +458,13 @@ fun TonearmOverlay(
                             center = pivotCenter
                         )
                         drawCircle(
-                            color = Color(0xFF3A3A3A),
+                            color = colors.tonearmBaseStroke,
                             radius = baseRadius,
                             center = pivotCenter,
                             style = outerStroke
                         )
                         drawCircle(
-                            color = Color(0xFF262626),
+                            color = colors.tonearmInnerStroke,
                             radius = baseRadius * 0.68f,
                             center = pivotCenter,
                             style = innerStroke
@@ -460,15 +478,15 @@ fun TonearmOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val pivotYFrac = if (size.height > 0f) 38.dp.toPx() / size.height else 0.14f
+                    val pivotYFrac = if (size.height > 0f) pivotYDp.toPx() / size.height else 0.14f
                     transformOrigin = TransformOrigin(0.56f, pivotYFrac)
                     rotationZ = armAngleState.value
                 }
                 .drawWithCache {
-                    val pivotCenter = Offset(size.width * 0.56f, 38.dp.toPx())
-                    val baseRadius = 21.dp.toPx()
-                    val cwWidth = 14.dp.toPx()
-                    val cwHeight = 11.dp.toPx()
+                    val pivotCenter = Offset(size.width * 0.56f, pivotYDp.toPx())
+                    val baseRadius = baseRadiusDp.toPx().coerceAtLeast(4f)
+                    val cwWidth = (14f * scaleFactor).dp.toPx()
+                    val cwHeight = (11f * scaleFactor).dp.toPx()
                     val cwTopLeft = Offset(pivotCenter.x - cwWidth / 2f, pivotCenter.y - baseRadius - cwHeight * 0.65f)
                     val cwSize = Size(cwWidth, cwHeight)
                     val cwRadius = CornerRadius(2.5.dp.toPx())

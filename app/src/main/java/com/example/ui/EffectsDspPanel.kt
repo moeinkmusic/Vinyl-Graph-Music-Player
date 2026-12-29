@@ -71,13 +71,16 @@ import com.example.audio.PlayerUiState
 import com.example.ui.components.CornerRivet
 import com.example.ui.components.createCachedImageBitmap
 import com.example.ui.components.performMechanicalDetentTick
+import com.example.ui.theme.DarkVinylColors
 import com.example.ui.theme.LedActiveOrange
 import com.example.ui.theme.LedInactiveDark
 import com.example.ui.theme.LedRimDark
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.TabularMonospaceStyle
 import com.example.ui.theme.TelemetryOrange
 import com.example.ui.theme.TextMutedGray
 import com.example.ui.theme.TextOffWhite
+import com.example.ui.theme.VinylColorPalette
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -104,8 +107,10 @@ fun EqSegmentedTabBar(
     selectedTabIndex: Int,
     hapticsEnabled: Boolean,
     onSelectTab: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    barHeight: androidx.compose.ui.unit.Dp = 48.dp
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val tabs = remember { listOf("12-BAND EQ", "EFFECTS & DSP") }
 
@@ -120,7 +125,7 @@ fun EqSegmentedTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 5.dp)
-                .height(48.dp)
+                .height(barHeight)
                 .shadow(elevation = 6.dp, shape = RoundedCornerShape(9.dp))
                 .clip(RoundedCornerShape(9.dp))
                 .drawWithCache {
@@ -128,15 +133,21 @@ fun EqSegmentedTabBar(
                     val inset = 1.5.dp.toPx()
                     val innerCorner = CornerRadius(8.dp.toPx())
                     val innerSize = Size(size.width - inset * 2, size.height - inset * 2)
+                    val outerColor = if (colors.isLight) Color(0xFF9E998F) else Color(0xFF070707)
                     val innerBrush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF434343), Color(0xFF202020), Color(0xFF141414))
+                        colors = if (colors.isLight) {
+                            listOf(Color(0xFFF7F5F0), Color(0xFFD0CBC2), Color(0xFFB5B0A6))
+                        } else {
+                            listOf(Color(0xFF434343), Color(0xFF202020), Color(0xFF141414))
+                        }
                     )
+                    val trackColor = if (colors.isLight) colors.wellFill else Color(0xFF0F0F0F)
                     val trackInset = 3.dp.toPx()
                     val trackSize = Size(size.width - trackInset * 2, size.height - trackInset * 2)
                     val trackCorner = CornerRadius(6.5.dp.toPx())
                     onDrawBehind {
                         drawRoundRect(
-                            color = Color(0xFF070707),
+                            color = outerColor,
                             size = size,
                             cornerRadius = outerCorner
                         )
@@ -147,7 +158,7 @@ fun EqSegmentedTabBar(
                             cornerRadius = innerCorner
                         )
                         drawRoundRect(
-                            color = Color(0xFF0F0F0F),
+                            color = trackColor,
                             topLeft = Offset(trackInset, trackInset),
                             size = trackSize,
                             cornerRadius = trackCorner
@@ -160,7 +171,11 @@ fun EqSegmentedTabBar(
             tabs.forEachIndexed { index, title ->
                 val isSelected = selectedTabIndex == index
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) TextOffWhite else Color(0xFFB5B5B5),
+                    targetValue = when {
+                        isSelected -> colors.textPrimary
+                        colors.isLight -> colors.textSecondary
+                        else -> Color(0xFFB5B5B5)
+                    },
                     animationSpec = tween(140),
                     label = "eqTabTextColor"
                 )
@@ -183,11 +198,24 @@ fun EqSegmentedTabBar(
                         .drawWithCache {
                             val corner = CornerRadius(6.dp.toPx())
                             val selectedBrush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFF2B2B2B), Color(0xFF1F1F1F), Color(0xFF191919))
+                                colors = if (colors.isLight) {
+                                    listOf(Color(0xFFEBE8E1), Color(0xFFDDD9D1), Color(0xFFD2CEC5))
+                                } else {
+                                    listOf(Color(0xFF2B2B2B), Color(0xFF1F1F1F), Color(0xFF191919))
+                                }
                             )
                             val unselectedBrush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFF1A1A1A), Color(0xFF121212))
+                                colors = if (colors.isLight) {
+                                    listOf(Color(0xFFC9C4BA), Color(0xFFBEB9AF))
+                                } else {
+                                    listOf(Color(0xFF1A1A1A), Color(0xFF121212))
+                                }
                             )
+                            val strokeColor = if (colors.isLight) {
+                                Color(0xFFF7F5F0).copy(alpha = 0.85f)
+                            } else {
+                                Color(0xFF565656).copy(alpha = 0.6f)
+                            }
                             val strokeStyle = Stroke(width = 0.8.dp.toPx())
                             val lineH = 2.6.dp.toPx()
                             val lineY = size.height - lineH
@@ -216,7 +244,7 @@ fun EqSegmentedTabBar(
                                         cornerRadius = corner
                                     )
                                     drawRoundRect(
-                                        color = Color(0xFF565656).copy(alpha = 0.6f),
+                                        color = strokeColor,
                                         size = size,
                                         cornerRadius = corner,
                                         style = strokeStyle
@@ -315,8 +343,178 @@ fun EffectsDspPanel(
     onResetEffects: () -> Unit,
     onToggleEffectsBypass: (Boolean) -> Unit,
     onToggleMono: (Boolean) -> Unit,
+    isLandscape: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    if (isLandscape) {
+        val colors = LocalVinylColors.current
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("effects_dsp_panel"),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // LEFT PANE (~50% width): Single riveted enclosure containing 2×2 rotary dials
+            Box(
+                modifier = Modifier
+                    .weight(0.50f)
+                    .fillMaxHeight()
+                    .shadow(elevation = 8.dp, shape = RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .cachedRivetedEffectPlate(colors)
+                    .testTag("effects_landscape_knob_enclosure")
+            ) {
+                CornerRivet(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+                CornerRivet(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+                CornerRivet(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+                CornerRivet(modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RivetedRotaryKnobCard(
+                            label = "BASS",
+                            value = uiState.bassDb,
+                            minValue = -12f,
+                            maxValue = 12f,
+                            isBipolar = true,
+                            minLabel = "-12dB",
+                            centerLabel = "0",
+                            maxLabel = "+12dB",
+                            readoutText = formatSignedDb(uiState.bassDb),
+                            isEnabled = uiState.isEqEnabled,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onValueChange = onBassDbChanged,
+                            testTagName = "knob_bass",
+                            showOuterPlate = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        RivetedRotaryKnobCard(
+                            label = "TREBLE",
+                            value = uiState.trebleDb,
+                            minValue = -12f,
+                            maxValue = 12f,
+                            isBipolar = true,
+                            minLabel = "-12dB",
+                            centerLabel = "0",
+                            maxLabel = "+12dB",
+                            readoutText = formatSignedDb(uiState.trebleDb),
+                            isEnabled = uiState.isEqEnabled,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onValueChange = onTrebleDbChanged,
+                            testTagName = "knob_treble",
+                            showOuterPlate = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RivetedRotaryKnobCard(
+                            label = "MIDS",
+                            value = uiState.midsDb,
+                            minValue = -12f,
+                            maxValue = 12f,
+                            isBipolar = true,
+                            minLabel = "-12dB",
+                            centerLabel = "0",
+                            maxLabel = "+12dB",
+                            readoutText = formatSignedDb(uiState.midsDb),
+                            isEnabled = uiState.isEqEnabled,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onValueChange = onMidsDbChanged,
+                            testTagName = "knob_mids",
+                            showOuterPlate = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        RivetedRotaryKnobCard(
+                            label = "COMPRESSOR",
+                            value = uiState.compressorAmount,
+                            minValue = 0f,
+                            maxValue = 10f,
+                            isBipolar = false,
+                            minLabel = "OFF",
+                            centerLabel = null,
+                            maxLabel = "MAX",
+                            readoutText = formatCompressorReadout(uiState.compressorAmount),
+                            isEnabled = uiState.isEqEnabled,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onValueChange = onCompressorChanged,
+                            testTagName = "knob_compressor",
+                            showOuterPlate = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+
+            // RIGHT PANE (~50% width): BALANCE slider, SPEED RPM slider, RESET | BYPASS | MONO
+            Column(
+                modifier = Modifier
+                    .weight(0.50f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                RivetedHorizontalEffectSliderCard(
+                    title = "BALANCE",
+                    scaleTags = "[ L • CENTER • R ]",
+                    readoutText = formatBalanceReadout(uiState.balance),
+                    value = uiState.balance,
+                    fillFromStart = false,
+                    isEnabled = uiState.isEqEnabled,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    onValueChange = onBalanceChanged,
+                    testTagName = "slider_balance",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+
+                RivetedSpeedRpmSliderCard(
+                    speedRpm = uiState.effectsSpeedRpm,
+                    isEnabled = true,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    onSpeedRpmChange = onSpeedRpmChanged,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+
+                EffectsBottomActionRow(
+                    bypassEnabled = uiState.effectsBypassEnabled,
+                    monoEnabled = uiState.monoEnabled,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    onResetClick = onResetEffects,
+                    onToggleBypassClick = { onToggleEffectsBypass(!uiState.effectsBypassEnabled) },
+                    onToggleMonoClick = { onToggleMono(!uiState.monoEnabled) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        return
+    }
+
     val scrollState = rememberScrollState()
 
     Column(
@@ -457,8 +655,11 @@ private fun RivetedRotaryKnobCard(
     hapticsEnabled: Boolean,
     onValueChange: (Float) -> Unit,
     testTagName: String,
+    showOuterPlate: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
+    val scaleMutedColor = if (colors.isLight) colors.textSecondary else DialScaleMuted
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val currentValue by rememberUpdatedState(value)
@@ -475,41 +676,52 @@ private fun RivetedRotaryKnobCard(
 
     val resetValue = if (isBipolar) 0f else minValue
 
-    Box(
-        modifier = modifier
+    val cardModifier = if (showOuterPlate) {
+        modifier
             .height(186.dp)
             .shadow(elevation = 8.dp, shape = RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
-            .cachedRivetedEffectPlate()
+            .cachedRivetedEffectPlate(colors)
+    } else {
+        modifier
+    }
+
+    Box(
+        modifier = cardModifier
             .semantics {
                 contentDescription = "$label rotary control, $readoutText. Drag up or down to adjust, double tap to reset."
             }
             .testTag(testTagName)
     ) {
-        // 4 corner screws/rivets
-        CornerRivet(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
-        CornerRivet(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
-        CornerRivet(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
-        CornerRivet(modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        if (showOuterPlate) {
+            // 4 corner screws/rivets
+            CornerRivet(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+            CornerRivet(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+            CornerRivet(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+            CornerRivet(modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (showOuterPlate) 8.dp else 4.dp,
+                    vertical = if (showOuterPlate) 10.dp else 2.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Optional top "0" marker
             Box(
-                modifier = Modifier.height(14.dp),
+                modifier = Modifier.height(if (showOuterPlate) 14.dp else 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (centerLabel != null) {
                     Text(
                         text = centerLabel,
                         style = TabularMonospaceStyle.copy(
-                            color = DialScaleMuted,
-                            fontSize = 10.5.sp,
+                            color = scaleMutedColor,
+                            fontSize = if (showOuterPlate) 10.5.sp else 9.sp,
                             letterSpacing = 0.4.sp
                         )
                     )
@@ -517,16 +729,21 @@ private fun RivetedRotaryKnobCard(
             }
 
             // Rotary knob interactive dial + min/max scale labels
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
+                val knobSize = if (showOuterPlate) {
+                    112.dp
+                } else {
+                    minOf(maxHeight * 0.96f, maxWidth * 0.72f, 96.dp).coerceAtLeast(48.dp)
+                }
                 val dragAccum = remember { mutableFloatStateOf(0f) }
                 Box(
                     modifier = Modifier
-                        .size(112.dp)
+                        .size(knobSize)
                         .pointerInput(minValue, maxValue, resetValue, isBipolar) {
                             detectTapGestures(
                                 onDoubleTap = {
@@ -630,7 +847,7 @@ private fun RivetedRotaryKnobCard(
                                     heightPx = hPx,
                                     density = Density(density, fontScale)
                                 ) {
-                                    drawHardwareRotaryKnobStaticBase(isBipolar = isBipolar)
+                                    drawHardwareRotaryKnobStaticBase(isBipolar = isBipolar, colors = colors)
                                 }
                                 onDrawBehind {
                                     drawImage(baseBitmap)
@@ -695,7 +912,7 @@ private fun RivetedRotaryKnobCard(
                                     heightPx = hPx,
                                     density = Density(density, fontScale)
                                 ) {
-                                    drawHardwareRotaryKnobCapWithNeedle(isActive = isEnabled)
+                                    drawHardwareRotaryKnobCapWithNeedle(isActive = isEnabled, colors = colors)
                                 }
                                 onDrawBehind {
                                     drawImage(capBitmap)
@@ -715,14 +932,14 @@ private fun RivetedRotaryKnobCard(
                     Text(
                         text = minLabel,
                         style = TabularMonospaceStyle.copy(
-                            color = DialScaleMuted,
+                            color = scaleMutedColor,
                             fontSize = 10.sp
                         )
                     )
                     Text(
                         text = maxLabel,
                         style = TabularMonospaceStyle.copy(
-                            color = DialScaleMuted,
+                            color = scaleMutedColor,
                             fontSize = 10.sp
                         )
                     )
@@ -731,14 +948,14 @@ private fun RivetedRotaryKnobCard(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Bold white label + orange tabular readout
+            // Bold label + orange tabular readout
             Text(
                 text = label,
                 style = TabularMonospaceStyle.copy(
-                    color = TextOffWhite,
-                    fontSize = 13.5.sp,
+                    color = colors.textPrimary,
+                    fontSize = if (showOuterPlate) 13.5.sp else 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = if (showOuterPlate) 1.2.sp else 0.8.sp
                 ),
                 maxLines = 1,
                 textAlign = TextAlign.Center
@@ -746,8 +963,12 @@ private fun RivetedRotaryKnobCard(
             Text(
                 text = readoutText,
                 style = TabularMonospaceStyle.copy(
-                    color = if (isEnabled) TelemetryOrange else TextMutedGray,
-                    fontSize = 11.5.sp,
+                    color = if (isEnabled) {
+                        if (colors.isLight) colors.accentText else TelemetryOrange
+                    } else {
+                        if (colors.isLight) colors.textSecondary else TextMutedGray
+                    },
+                    fontSize = if (showOuterPlate) 11.5.sp else 9.5.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.5.sp
                 ),
@@ -759,7 +980,8 @@ private fun RivetedRotaryKnobCard(
 }
 
 private fun DrawScope.drawHardwareRotaryKnobStaticBase(
-    isBipolar: Boolean
+    isBipolar: Boolean,
+    colors: VinylColorPalette = DarkVinylColors
 ) {
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -773,6 +995,8 @@ private fun DrawScope.drawHardwareRotaryKnobStaticBase(
     val tickOuterR = baseRadius * 1.07f
     val tickInnerMinorR = baseRadius * 0.94f
     val tickInnerMajorR = baseRadius * 0.90f
+    val majorTickColor = if (colors.isLight) colors.dialTickMajor else DialTickMajor
+    val minorTickColor = if (colors.isLight) colors.dialTickInactive else DialTickMinor.copy(alpha = 0.72f)
     for (i in 0..tickCount) {
         val frac = i.toFloat() / tickCount
         val angleDeg = startAngle + frac * sweepTotal
@@ -782,7 +1006,7 @@ private fun DrawScope.drawHardwareRotaryKnobStaticBase(
         val cosA = cos(rad).toFloat()
         val sinA = sin(rad).toFloat()
         drawLine(
-            color = if (isMajor) DialTickMajor else DialTickMinor.copy(alpha = 0.72f),
+            color = if (isMajor) majorTickColor else minorTickColor,
             start = Offset(cx + cosA * rInner, cy + sinA * rInner),
             end = Offset(cx + cosA * tickOuterR, cy + sinA * tickOuterR),
             strokeWidth = if (isMajor) 1.4.dp.toPx() else 0.9.dp.toPx(),
@@ -790,12 +1014,12 @@ private fun DrawScope.drawHardwareRotaryKnobStaticBase(
         )
     }
 
-    // 2. Background recessed dark arc track
+    // 2. Background recessed arc track
     val arcR = baseRadius * 0.80f
     val arcTopLeft = Offset(cx - arcR, cy - arcR)
     val arcSize = Size(arcR * 2f, arcR * 2f)
     drawArc(
-        color = Color(0xFF0B0B0B),
+        color = if (colors.isLight) Color(0xFFAEA99F) else Color(0xFF0B0B0B),
         startAngle = startAngle,
         sweepAngle = sweepTotal,
         useCenter = false,
@@ -804,7 +1028,7 @@ private fun DrawScope.drawHardwareRotaryKnobStaticBase(
         style = Stroke(width = 4.6.dp.toPx(), cap = StrokeCap.Round)
     )
     drawArc(
-        color = Color(0xFF333333),
+        color = if (colors.isLight) Color(0xFFCBC6BC) else Color(0xFF333333),
         startAngle = startAngle,
         sweepAngle = sweepTotal,
         useCenter = false,
@@ -816,7 +1040,7 @@ private fun DrawScope.drawHardwareRotaryKnobStaticBase(
     // 3. Cast shadow underneath rotary dial
     val knobR = baseRadius * 0.68f
     drawCircle(
-        color = Color.Black.copy(alpha = 0.72f),
+        color = if (colors.isLight) Color(0x3D000000) else Color.Black.copy(alpha = 0.72f),
         radius = knobR * 1.04f,
         center = Offset(cx + 1.5.dp.toPx(), cy + 3.dp.toPx())
     )
@@ -824,20 +1048,25 @@ private fun DrawScope.drawHardwareRotaryKnobStaticBase(
     // 4. Outer chamfered knurled bezel ring
     drawCircle(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF606060), Color(0xFF282828), Color(0xFF141414))
+            colors = if (colors.isLight) {
+                listOf(Color(0xFFF2F0EA), Color(0xFFC4BFB5), Color(0xFF9E998F))
+            } else {
+                listOf(Color(0xFF606060), Color(0xFF282828), Color(0xFF141414))
+            }
         ),
         radius = knobR,
         center = center
     )
     drawCircle(
-        color = Color(0xFF0A0A0A),
+        color = if (colors.isLight) Color(0xFF8C877D) else Color(0xFF0A0A0A),
         radius = knobR * 0.92f,
         center = center
     )
 }
 
 private fun DrawScope.drawHardwareRotaryKnobCapWithNeedle(
-    isActive: Boolean
+    isActive: Boolean,
+    colors: VinylColorPalette = DarkVinylColors
 ) {
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -849,16 +1078,29 @@ private fun DrawScope.drawHardwareRotaryKnobCapWithNeedle(
     // Brushed radial-conic metallic cap face (machined aluminum look)
     drawCircle(
         brush = Brush.sweepGradient(
-            colors = listOf(
-                Color(0xFF2F2F2F),
-                Color(0xFF6A6A6A),
-                Color(0xFF323232),
-                Color(0xFF1E1E1E),
-                Color(0xFF5D5D5D),
-                Color(0xFF282828),
-                Color(0xFF727272),
-                Color(0xFF2F2F2F)
-            ),
+            colors = if (colors.isLight) {
+                listOf(
+                    Color(0xFFCBC6BC),
+                    Color(0xFFF4F2EC),
+                    Color(0xFFD4D0C7),
+                    Color(0xFFB8B3A8),
+                    Color(0xFFEDEAE3),
+                    Color(0xFFC7C2B8),
+                    Color(0xFFF7F5F0),
+                    Color(0xFFCBC6BC)
+                )
+            } else {
+                listOf(
+                    Color(0xFF2F2F2F),
+                    Color(0xFF6A6A6A),
+                    Color(0xFF323232),
+                    Color(0xFF1E1E1E),
+                    Color(0xFF5D5D5D),
+                    Color(0xFF282828),
+                    Color(0xFF727272),
+                    Color(0xFF2F2F2F)
+                )
+            },
             center = center
         ),
         radius = capR,
@@ -867,13 +1109,21 @@ private fun DrawScope.drawHardwareRotaryKnobCapWithNeedle(
 
     // Subtle concentric bevel rim on metallic cap
     drawCircle(
-        color = Color(0xFF8C8C8C).copy(alpha = 0.35f),
+        color = if (colors.isLight) {
+            Color.White.copy(alpha = 0.62f)
+        } else {
+            Color(0xFF8C8C8C).copy(alpha = 0.35f)
+        },
         radius = capR,
         center = center,
         style = Stroke(width = 0.9.dp.toPx())
     )
     drawCircle(
-        color = Color.Black.copy(alpha = 0.35f),
+        color = if (colors.isLight) {
+            Color(0xFF8C877D).copy(alpha = 0.42f)
+        } else {
+            Color.Black.copy(alpha = 0.35f)
+        },
         radius = capR * 0.82f,
         center = center,
         style = Stroke(width = 0.7.dp.toPx())
@@ -906,7 +1156,7 @@ private fun DrawScope.drawHardwareRotaryKnobCapWithNeedle(
         )
     } else {
         drawLine(
-            color = Color(0xFF4A4A4A),
+            color = if (colors.isLight) Color(0xFF6E6A63) else Color(0xFF4A4A4A),
             start = Offset(cx, notchStart),
             end = Offset(cx, notchEnd),
             strokeWidth = 2.4.dp.toPx(),
@@ -928,6 +1178,7 @@ private fun RivetedHorizontalEffectSliderCard(
     testTagName: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val currentHaptics by rememberUpdatedState(hapticsEnabled)
@@ -941,7 +1192,7 @@ private fun RivetedHorizontalEffectSliderCard(
             .height(84.dp)
             .shadow(elevation = 7.dp, shape = RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
-            .cachedRivetedEffectPlate()
+            .cachedRivetedEffectPlate(colors)
             .testTag(testTagName)
     ) {
         CornerRivet(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
@@ -968,7 +1219,7 @@ private fun RivetedHorizontalEffectSliderCard(
                     Text(
                         text = title,
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.1.sp
@@ -977,7 +1228,7 @@ private fun RivetedHorizontalEffectSliderCard(
                     Text(
                         text = scaleTags,
                         style = TabularMonospaceStyle.copy(
-                            color = DialScaleMuted,
+                            color = if (colors.isLight) colors.textSecondary else DialScaleMuted,
                             fontSize = 10.5.sp,
                             letterSpacing = 0.6.sp
                         ),
@@ -989,7 +1240,11 @@ private fun RivetedHorizontalEffectSliderCard(
                 Text(
                     text = readoutText,
                     style = TabularMonospaceStyle.copy(
-                        color = if (isEnabled) TelemetryOrange else TextMutedGray,
+                        color = if (isEnabled) {
+                            if (colors.isLight) colors.accentText else TelemetryOrange
+                        } else {
+                            if (colors.isLight) colors.textSecondary else TextMutedGray
+                        },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.5.sp
@@ -1073,7 +1328,7 @@ private fun RivetedHorizontalEffectSliderCard(
                                 heightPx = hPx,
                                 density = Density(density, fontScale)
                             ) {
-                                drawHorizontalSliderStaticTrack(tickOffsetY = 11.dp.toPx())
+                                drawHorizontalSliderStaticTrack(tickOffsetY = 11.dp.toPx(), colors = colors)
                             }
                             onDrawBehind {
                                 drawImage(trackBitmap)
@@ -1125,7 +1380,8 @@ private fun RivetedHorizontalEffectSliderCard(
                         center = Offset(thumbX, trackY),
                         capW = 34.dp.toPx(),
                         capH = 26.dp.toPx(),
-                        isLedActive = isEnabled
+                        isLedActive = isEnabled,
+                        colors = colors
                     )
                 }
             }
@@ -1133,7 +1389,10 @@ private fun RivetedHorizontalEffectSliderCard(
     }
 }
 
-private fun DrawScope.drawHorizontalSliderStaticTrack(tickOffsetY: Float) {
+private fun DrawScope.drawHorizontalSliderStaticTrack(
+    tickOffsetY: Float,
+    colors: VinylColorPalette = DarkVinylColors
+) {
     val trackLeft = 16.dp.toPx()
     val trackRight = size.width - 16.dp.toPx()
     val trackW = (trackRight - trackLeft).coerceAtLeast(10f)
@@ -1141,12 +1400,13 @@ private fun DrawScope.drawHorizontalSliderStaticTrack(tickOffsetY: Float) {
 
     // Ticks above and below track
     val tickCount = 16
+    val tickBaseColor = if (colors.isLight) colors.textSecondary else DialTickMinor
     for (i in 0..tickCount) {
         val f = i.toFloat() / tickCount
         val x = trackLeft + f * trackW
         val isMajor = i == 0 || i == tickCount / 2 || i == tickCount
         val tickH = if (isMajor) 5.dp.toPx() else 3.2.dp.toPx()
-        val tickColor = DialTickMinor.copy(alpha = if (isMajor) 0.9f else 0.55f)
+        val tickColor = tickBaseColor.copy(alpha = if (isMajor) 0.9f else 0.55f)
         val tickStroke = if (isMajor) 1.25.dp.toPx() else 0.85.dp.toPx()
         drawLine(
             color = tickColor,
@@ -1167,14 +1427,18 @@ private fun DrawScope.drawHorizontalSliderStaticTrack(tickOffsetY: Float) {
     val slotLeft = trackLeft - 8.dp.toPx()
     val slotRight = trackRight + 8.dp.toPx()
     drawRoundRect(
-        color = Color(0xFF060606),
+        color = if (colors.isLight) Color(0xFF9E998F) else Color(0xFF060606),
         topLeft = Offset(slotLeft, trackY - railH / 2f - 0.8.dp.toPx()),
         size = Size(slotRight - slotLeft, railH + 1.6.dp.toPx()),
         cornerRadius = CornerRadius(railH / 2f)
     )
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF282828), Color(0xFF424242), Color(0xFF1F1F1F)),
+            colors = if (colors.isLight) {
+                listOf(Color(0xFFB5B0A6), Color(0xFFDAD6CE), Color(0xFFABA59B))
+            } else {
+                listOf(Color(0xFF282828), Color(0xFF424242), Color(0xFF1F1F1F))
+            },
             startY = trackY - railH / 2f,
             endY = trackY + railH / 2f
         ),
@@ -1183,10 +1447,10 @@ private fun DrawScope.drawHorizontalSliderStaticTrack(tickOffsetY: Float) {
         cornerRadius = CornerRadius(railH / 2f)
     )
 
-    // Inner black groove
+    // Inner groove
     val innerH = 2.8.dp.toPx()
     drawRoundRect(
-        color = Color(0xFF090909),
+        color = if (colors.isLight) Color(0xFF7E7970) else Color(0xFF090909),
         topLeft = Offset(trackLeft - 2.dp.toPx(), trackY - innerH / 2f),
         size = Size(trackW + 4.dp.toPx(), innerH),
         cornerRadius = CornerRadius(innerH / 2f)
@@ -1197,33 +1461,50 @@ private fun DrawScope.drawEffectFaderCap(
     center: Offset,
     capW: Float,
     capH: Float,
-    isLedActive: Boolean
+    isLedActive: Boolean,
+    colors: VinylColorPalette = DarkVinylColors
 ) {
     val topLeft = Offset(center.x - capW / 2f, center.y - capH / 2f)
     val capSize = Size(capW, capH)
     val r = CornerRadius(5.dp.toPx())
 
     drawRoundRect(
-        color = Color.Black.copy(alpha = 0.72f),
+        color = if (colors.isLight) Color(0x3D000000) else Color.Black.copy(alpha = 0.72f),
         topLeft = Offset(topLeft.x + 1.dp.toPx(), topLeft.y + 2.5.dp.toPx()),
         size = capSize,
         cornerRadius = r
     )
 
     drawRoundRect(
-        brush = Brush.horizontalGradient(
-            0.00f to Color(0xFF7B7B7B),
-            0.14f to Color(0xFF4F4F4F),
-            0.22f to Color(0xFF282828),
-            0.46f to Color(0xFF484848),
-            0.50f to Color(0xFF171717),
-            0.54f to Color(0xFF484848),
-            0.78f to Color(0xFF282828),
-            0.86f to Color(0xFF6B6B6B),
-            1.00f to Color(0xFF393939),
-            startX = topLeft.x,
-            endX = topLeft.x + capW
-        ),
+        brush = if (colors.isLight) {
+            Brush.horizontalGradient(
+                0.00f to Color(0xFFF2F0EA),
+                0.14f to Color(0xFFD9D5CD),
+                0.22f to Color(0xFFC0BBB2),
+                0.46f to Color(0xFFE4E0D8),
+                0.50f to Color(0xFF8E8980),
+                0.54f to Color(0xFFE4E0D8),
+                0.78f to Color(0xFFC0BBB2),
+                0.86f to Color(0xFFEEECE6),
+                1.00f to Color(0xFFC9C4BA),
+                startX = topLeft.x,
+                endX = topLeft.x + capW
+            )
+        } else {
+            Brush.horizontalGradient(
+                0.00f to Color(0xFF7B7B7B),
+                0.14f to Color(0xFF4F4F4F),
+                0.22f to Color(0xFF282828),
+                0.46f to Color(0xFF484848),
+                0.50f to Color(0xFF171717),
+                0.54f to Color(0xFF484848),
+                0.78f to Color(0xFF282828),
+                0.86f to Color(0xFF6B6B6B),
+                1.00f to Color(0xFF393939),
+                startX = topLeft.x,
+                endX = topLeft.x + capW
+            )
+        },
         topLeft = topLeft,
         size = capSize,
         cornerRadius = r
@@ -1233,13 +1514,13 @@ private fun DrawScope.drawEffectFaderCap(
     for (frac in gripFracs) {
         val gx = topLeft.x + capW * frac
         drawLine(
-            color = Color.Black.copy(alpha = 0.38f),
+            color = if (colors.isLight) Color(0xFF6E6A63).copy(alpha = 0.54f) else Color.Black.copy(alpha = 0.38f),
             start = Offset(gx, topLeft.y + 2.5.dp.toPx()),
             end = Offset(gx, topLeft.y + capH - 2.5.dp.toPx()),
             strokeWidth = 1.dp.toPx()
         )
         drawLine(
-            color = Color.White.copy(alpha = 0.14f),
+            color = Color.White.copy(alpha = if (colors.isLight) 0.45f else 0.14f),
             start = Offset(gx + 1.dp.toPx(), topLeft.y + 2.5.dp.toPx()),
             end = Offset(gx + 1.dp.toPx(), topLeft.y + capH - 2.5.dp.toPx()),
             strokeWidth = 0.8.dp.toPx()
@@ -1247,14 +1528,14 @@ private fun DrawScope.drawEffectFaderCap(
     }
 
     drawLine(
-        color = Color(0xFF131313),
+        color = if (colors.isLight) Color(0xFF6E6A63) else Color(0xFF131313),
         start = Offset(center.x, topLeft.y + 1.6.dp.toPx()),
         end = Offset(center.x, topLeft.y + capH - 1.6.dp.toPx()),
         strokeWidth = 2.dp.toPx()
     )
 
     drawRoundRect(
-        color = Color(0xFF838383).copy(alpha = 0.56f),
+        color = if (colors.isLight) Color(0xFF8E8980).copy(alpha = 0.75f) else Color(0xFF838383).copy(alpha = 0.56f),
         topLeft = topLeft,
         size = capSize,
         cornerRadius = r,
@@ -1283,12 +1564,14 @@ private fun DrawScope.drawEffectFaderCap(
             center = Offset(center.x - 0.4f, center.y - 0.4f)
         )
     } else {
-        drawCircle(color = LedRimDark, radius = ledR * 1.15f, center = center)
-        drawCircle(color = LedInactiveDark, radius = ledR * 0.85f, center = center)
+        drawCircle(color = if (colors.isLight) colors.ledRim else LedRimDark, radius = ledR * 1.15f, center = center)
+        drawCircle(color = if (colors.isLight) colors.ledInactive else LedInactiveDark, radius = ledR * 0.85f, center = center)
     }
 }
 
-private fun Modifier.cachedRivetedEffectPlate(): Modifier = this.drawWithCache {
+private fun Modifier.cachedRivetedEffectPlate(
+    colors: VinylColorPalette = DarkVinylColors
+): Modifier = this.drawWithCache {
     val wPx = size.width.roundToInt().coerceAtLeast(2)
     val hPx = size.height.roundToInt().coerceAtLeast(2)
     val plateBitmap = createCachedImageBitmap(
@@ -1296,27 +1579,33 @@ private fun Modifier.cachedRivetedEffectPlate(): Modifier = this.drawWithCache {
         heightPx = hPx,
         density = Density(density, fontScale)
     ) {
-        drawRivetedEffectPlate()
+        drawRivetedEffectPlate(colors)
     }
     onDrawBehind {
         drawImage(plateBitmap)
     }
 }
 
-private fun DrawScope.drawRivetedEffectPlate() {
+private fun DrawScope.drawRivetedEffectPlate(
+    colors: VinylColorPalette = DarkVinylColors
+) {
     val outerR = CornerRadius(10.dp.toPx())
     val midR = CornerRadius(8.5.dp.toPx())
     val innerR = CornerRadius(7.dp.toPx())
 
     drawRoundRect(
-        color = Color(0xFF070707),
+        color = if (colors.isLight) Color(0xFF9E998F) else Color(0xFF070707),
         size = size,
         cornerRadius = outerR
     )
     val rim = 1.1.dp.toPx()
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF4D4D4D), Color(0xFF282828), Color(0xFF171717))
+            colors = if (colors.isLight) {
+                listOf(Color(0xFFF7F5F0), Color(0xFFC9C4BA), Color(0xFFAEA99F))
+            } else {
+                listOf(Color(0xFF4D4D4D), Color(0xFF282828), Color(0xFF171717))
+            }
         ),
         topLeft = Offset(rim, rim),
         size = Size(size.width - rim * 2, size.height - rim * 2),
@@ -1325,7 +1614,11 @@ private fun DrawScope.drawRivetedEffectPlate() {
     val plate = 2.5.dp.toPx()
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = listOf(EffectPanelTop, EffectPanelMid, EffectPanelBottom)
+            colors = if (colors.isLight) {
+                listOf(Color(0xFFE3E0D8), Color(0xFFD8D4CC), Color(0xFFCBC6BC))
+            } else {
+                listOf(EffectPanelTop, EffectPanelMid, EffectPanelBottom)
+            }
         ),
         topLeft = Offset(plate, plate),
         size = Size(size.width - plate * 2, size.height - plate * 2),
@@ -1341,6 +1634,9 @@ private fun RivetedSpeedRpmSliderCard(
     onSpeedRpmChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
+    val scaleMutedColor = if (colors.isLight) colors.textSecondary else DialScaleMuted
+    val activeAccent = if (colors.isLight) colors.accentText else TelemetryOrange
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val currentHaptics by rememberUpdatedState(hapticsEnabled)
@@ -1354,7 +1650,7 @@ private fun RivetedSpeedRpmSliderCard(
             .height(92.dp)
             .shadow(elevation = 7.dp, shape = RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
-            .cachedRivetedEffectPlate()
+            .cachedRivetedEffectPlate(colors)
             .testTag("slider_speed_rpm")
     ) {
         CornerRivet(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
@@ -1380,7 +1676,7 @@ private fun RivetedSpeedRpmSliderCard(
                     Text(
                         text = "SPEED",
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.1.sp
@@ -1389,7 +1685,7 @@ private fun RivetedSpeedRpmSliderCard(
                     Text(
                         text = "[ RPM ]",
                         style = TabularMonospaceStyle.copy(
-                            color = DialScaleMuted,
+                            color = scaleMutedColor,
                             fontSize = 10.5.sp,
                             letterSpacing = 0.6.sp
                         ),
@@ -1401,7 +1697,7 @@ private fun RivetedSpeedRpmSliderCard(
                 Text(
                     text = readout,
                     style = TabularMonospaceStyle.copy(
-                        color = if (isEnabled) TelemetryOrange else TextMutedGray,
+                        color = if (isEnabled) activeAccent else (if (colors.isLight) colors.textSecondary else TextMutedGray),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.5.sp
@@ -1469,7 +1765,7 @@ private fun RivetedSpeedRpmSliderCard(
                                 heightPx = hPx,
                                 density = Density(density, fontScale)
                             ) {
-                                drawHorizontalSliderStaticTrack(tickOffsetY = 10.5.dp.toPx())
+                                drawHorizontalSliderStaticTrack(tickOffsetY = 10.5.dp.toPx(), colors = colors)
                             }
                             onDrawBehind {
                                 drawImage(trackBitmap)
@@ -1490,7 +1786,8 @@ private fun RivetedSpeedRpmSliderCard(
                         center = Offset(thumbX, trackY),
                         capW = 34.dp.toPx(),
                         capH = 25.dp.toPx(),
-                        isLedActive = isEnabled
+                        isLedActive = isEnabled,
+                        colors = colors
                     )
                 }
             }
@@ -1506,7 +1803,7 @@ private fun RivetedSpeedRpmSliderCard(
                 Text(
                     text = "33",
                     style = TabularMonospaceStyle.copy(
-                        color = if (validRpm == 33) TelemetryOrange else DialScaleMuted,
+                        color = if (validRpm == 33) activeAccent else scaleMutedColor,
                         fontSize = 10.sp,
                         fontWeight = if (validRpm == 33) FontWeight.SemiBold else FontWeight.Normal
                     )
@@ -1514,7 +1811,7 @@ private fun RivetedSpeedRpmSliderCard(
                 Text(
                     text = "45",
                     style = TabularMonospaceStyle.copy(
-                        color = if (validRpm == 45) TelemetryOrange else DialScaleMuted,
+                        color = if (validRpm == 45) activeAccent else scaleMutedColor,
                         fontSize = 10.sp,
                         fontWeight = if (validRpm == 45) FontWeight.SemiBold else FontWeight.Normal
                     )
@@ -1522,7 +1819,7 @@ private fun RivetedSpeedRpmSliderCard(
                 Text(
                     text = "78",
                     style = TabularMonospaceStyle.copy(
-                        color = if (validRpm == 78) TelemetryOrange else DialScaleMuted,
+                        color = if (validRpm == 78) activeAccent else scaleMutedColor,
                         fontSize = 10.sp,
                         fontWeight = if (validRpm == 78) FontWeight.SemiBold else FontWeight.Normal
                     )
@@ -1613,6 +1910,7 @@ private fun RivetedMechanicalEffectsButton(
     contentDescriptionText: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -1627,7 +1925,7 @@ private fun RivetedMechanicalEffectsButton(
             .height(56.dp)
             .shadow(elevation = 8.dp, shape = RoundedCornerShape(9.dp))
             .clip(RoundedCornerShape(9.dp))
-            .cachedRivetedEffectPlate()
+            .cachedRivetedEffectPlate(colors)
             .semantics {
                 role = Role.Button
                 contentDescription = contentDescriptionText
@@ -1656,7 +1954,7 @@ private fun RivetedMechanicalEffectsButton(
         CornerRivet(modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
         CornerRivet(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp))
 
-        // Inner raised beveled dark metallic push-button key
+        // Inner raised beveled metallic push-button key
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1667,22 +1965,35 @@ private fun RivetedMechanicalEffectsButton(
                     val innerR = CornerRadius(4.8.dp.toPx())
                     val rim = 1.2.dp.toPx()
                     val rimSize = Size(size.width - rim * 2, size.height - rim * 2)
+                    val outerColor = if (colors.isLight) Color(0xFF9E998F) else Color(0xFF060606)
                     val rimBrush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF565656), Color(0xFF2B2B2B), Color(0xFF1A1A1A))
+                        colors = if (colors.isLight) {
+                            listOf(Color(0xFFF7F5F0), Color(0xFFC9C4BA), Color(0xFFA8A298))
+                        } else {
+                            listOf(Color(0xFF565656), Color(0xFF2B2B2B), Color(0xFF1A1A1A))
+                        }
                     )
                     val face = 2.4.dp.toPx()
                     val faceSize = Size(size.width - face * 2, size.height - face * 2)
                     val faceCorner = CornerRadius(4.dp.toPx())
                     val faceBrush = Brush.verticalGradient(
-                        colors = if (isPressed) {
-                            listOf(Color(0xFF161616), Color(0xFF212121))
+                        colors = if (colors.isLight) {
+                            if (isPressed) {
+                                listOf(Color(0xFFC2BDB3), Color(0xFFD0CBC2))
+                            } else {
+                                listOf(Color(0xFFEBE8E1), Color(0xFFDDD9D1), Color(0xFFCEC9BF))
+                            }
                         } else {
-                            listOf(Color(0xFF2A2A2A), Color(0xFF1D1D1D), Color(0xFF151515))
+                            if (isPressed) {
+                                listOf(Color(0xFF161616), Color(0xFF212121))
+                            } else {
+                                listOf(Color(0xFF2A2A2A), Color(0xFF1D1D1D), Color(0xFF151515))
+                            }
                         }
                     )
                     onDrawBehind {
                         drawRoundRect(
-                            color = Color(0xFF060606),
+                            color = outerColor,
                             size = size,
                             cornerRadius = outerR
                         )
@@ -1735,8 +2046,8 @@ private fun RivetedMechanicalEffectsButton(
                                 center = Offset(c.x - 0.5f, c.y - 0.5f)
                             )
                         } else {
-                            drawCircle(color = LedRimDark, radius = r * 1.18f, center = c)
-                            drawCircle(color = LedInactiveDark, radius = r * 0.88f, center = c)
+                            drawCircle(color = if (colors.isLight) colors.ledRim else LedRimDark, radius = r * 1.18f, center = c)
+                            drawCircle(color = if (colors.isLight) colors.ledInactive else LedInactiveDark, radius = r * 0.88f, center = c)
                         }
                     }
                     Spacer(modifier = Modifier.width(4.dp))
@@ -1744,7 +2055,11 @@ private fun RivetedMechanicalEffectsButton(
                 Text(
                     text = label,
                     style = TabularMonospaceStyle.copy(
-                        color = if (showLed && isLedActive) TextOffWhite else Color(0xFFE6E6E6),
+                        color = when {
+                            colors.isLight -> colors.textPrimary
+                            showLed && isLedActive -> TextOffWhite
+                            else -> Color(0xFFE6E6E6)
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.9.sp

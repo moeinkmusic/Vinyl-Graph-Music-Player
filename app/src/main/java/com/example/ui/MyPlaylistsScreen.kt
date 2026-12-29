@@ -87,11 +87,10 @@ import com.example.ui.components.VerticalThreeDotsHardwareIcon
 import com.example.ui.components.carbonWeaveBackground
 import com.example.ui.components.createCachedImageBitmap
 import com.example.ui.components.formatDurationMmSs
-import com.example.ui.theme.BraunLightTextPrimary
+import com.example.ui.theme.DarkVinylColors
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.TabularMonospaceStyle
-import com.example.ui.theme.TelemetryOrange
-import com.example.ui.theme.TextMutedGray
-import com.example.ui.theme.TextOffWhite
+import com.example.ui.theme.VinylColorPalette
 import kotlin.math.roundToInt
 
 /**
@@ -145,7 +144,8 @@ fun MyPlaylistsScreen(
         )
     }
 
-    val headerTextColor = if (uiState.isLightTheme) BraunLightTextPrimary else TextOffWhite
+    val colors = LocalVinylColors.current
+    val headerTextColor = colors.textPrimary
     val tracksById = remember(uiState.allTracks) {
         uiState.allTracks.associateBy { it.id }
     }
@@ -156,7 +156,7 @@ fun MyPlaylistsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .carbonWeaveBackground(isLightTheme = uiState.isLightTheme)
+            .carbonWeaveBackground(isLightTheme = colors.isLight)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("my_playlists_screen"),
         contentAlignment = Alignment.TopCenter
@@ -312,7 +312,7 @@ fun MyPlaylistsScreen(
                 Text(
                     text = "AUDIO: DIRECT",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         letterSpacing = 0.6.sp
                     )
@@ -320,7 +320,7 @@ fun MyPlaylistsScreen(
                 Text(
                     text = "BUILD ${BuildConfig.VERSION_NAME.removeSuffix(".0")}",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         letterSpacing = 0.6.sp
                     )
@@ -376,6 +376,7 @@ private fun MyPlaylistsTopBar(
     onBackClick: () -> Unit,
     onNewClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val backInteraction = remember { MutableInteractionSource() }
     val isBackPressed by backInteraction.collectIsPressedAsState()
@@ -392,6 +393,7 @@ private fun MyPlaylistsTopBar(
         animationSpec = tween(60),
         label = "playlistsNewScale"
     )
+    val buttonInk = if (colors.isLight) colors.textPrimary else Color(0xFFB8B8B8)
 
     Box(
         modifier = Modifier
@@ -410,7 +412,7 @@ private fun MyPlaylistsTopBar(
                     contentDescription = "Back"
                 }
                 .drawBehind {
-                    drawHardwarePillButtonBackground(isPressed = isBackPressed)
+                    drawHardwarePillButtonBackground(isPressed = isBackPressed, colors = colors)
                 }
                 .pointerInput(hapticsEnabled, onBackClick) {
                     detectTapGestures(
@@ -444,21 +446,21 @@ private fun MyPlaylistsTopBar(
                     val w = size.width
                     val strokeW = 1.8.dp.toPx()
                     drawLine(
-                        color = Color(0xFFB8B8B8),
+                        color = buttonInk,
                         start = Offset(w * 0.16f, cy),
                         end = Offset(w * 0.88f, cy),
                         strokeWidth = strokeW,
                         cap = StrokeCap.Round
                     )
                     drawLine(
-                        color = Color(0xFFB8B8B8),
+                        color = buttonInk,
                         start = Offset(w * 0.16f, cy),
                         end = Offset(w * 0.48f, cy - size.height * 0.30f),
                         strokeWidth = strokeW,
                         cap = StrokeCap.Round
                     )
                     drawLine(
-                        color = Color(0xFFB8B8B8),
+                        color = buttonInk,
                         start = Offset(w * 0.16f, cy),
                         end = Offset(w * 0.48f, cy + size.height * 0.30f),
                         strokeWidth = strokeW,
@@ -468,7 +470,7 @@ private fun MyPlaylistsTopBar(
                 Text(
                     text = "BACK",
                     style = TabularMonospaceStyle.copy(
-                        color = Color(0xFFB8B8B8),
+                        color = buttonInk,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.8.sp
@@ -516,7 +518,7 @@ private fun MyPlaylistsTopBar(
                         contentDescription = "New playlist"
                     }
                     .drawBehind {
-                        drawHardwarePillButtonBackground(isPressed = isNewPressed)
+                        drawHardwarePillButtonBackground(isPressed = isNewPressed, colors = colors)
                     }
                     .pointerInput(hapticsEnabled, onNewClick) {
                         detectTapGestures(
@@ -544,7 +546,7 @@ private fun MyPlaylistsTopBar(
                 Text(
                     text = "+ NEW",
                     style = TabularMonospaceStyle.copy(
-                        color = Color(0xFFB8B8B8),
+                        color = buttonInk,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.8.sp
@@ -556,22 +558,31 @@ private fun MyPlaylistsTopBar(
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHardwarePillButtonBackground(
-    isPressed: Boolean
+    isPressed: Boolean,
+    colors: VinylColorPalette = DarkVinylColors
 ) {
     val outerR = CornerRadius(10.dp.toPx())
     val innerR = CornerRadius(8.5.dp.toPx())
     drawRoundRect(
-        color = Color(0xFF0A0A0A),
+        color = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF0A0A0A),
         size = size,
         cornerRadius = outerR
     )
     val pad = 1.5.dp.toPx()
     drawRoundRect(
         brush = Brush.verticalGradient(
-            colors = if (isPressed) {
-                listOf(Color(0xFF1D1D1D), Color(0xFF151515))
+            colors = if (colors.isLight) {
+                if (isPressed) {
+                    listOf(colors.capPressedTop, colors.capPressedBottom)
+                } else {
+                    listOf(colors.capTop, colors.capMid, colors.capBottom)
+                }
             } else {
-                listOf(Color(0xFF2D2D2D), Color(0xFF1C1C1C), Color(0xFF141414))
+                if (isPressed) {
+                    listOf(Color(0xFF1D1D1D), Color(0xFF151515))
+                } else {
+                    listOf(Color(0xFF2D2D2D), Color(0xFF1C1C1C), Color(0xFF141414))
+                }
             }
         ),
         topLeft = Offset(pad, pad),
@@ -579,7 +590,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHardwarePillBut
         cornerRadius = innerR
     )
     drawRoundRect(
-        color = Color(0xFF3E3E3E),
+        color = if (colors.isLight) colors.panelBorder else Color(0xFF3E3E3E),
         topLeft = Offset(pad, pad),
         size = Size(size.width - pad * 2, size.height - pad * 2),
         cornerRadius = innerR,
@@ -610,17 +621,35 @@ private fun RivetedPlaylistHardwareCard(
     onPlayPauseClick: () -> Unit,
     onSecondaryActionClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
+    val secondaryIconTint = if (colors.isLight) colors.textSecondary else Color(0xFFB5B5B5)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(98.dp)
-            .shadow(elevation = 8.dp, shape = RoundedCornerShape(12.dp))
+            .shadow(elevation = if (colors.isLight) 4.dp else 8.dp, shape = RoundedCornerShape(12.dp), ambientColor = colors.panelDropShadow, spotColor = colors.panelDropShadow)
             .clip(RoundedCornerShape(12.dp))
             .drawWithCache {
                 val wPx = size.width.roundToInt().coerceAtLeast(2)
                 val hPx = size.height.roundToInt().coerceAtLeast(2)
+                val chassisColors = if (colors.isLight) {
+                    listOf(Color(0xFFE3E0D8), Color(0xFFD6D2CA), Color(0xFFC8C3B9))
+                } else {
+                    listOf(Color(0xFF323232), Color(0xFF202020), Color(0xFF171717))
+                }
+                val outerStroke = if (colors.isLight) colors.panelTopHighlight else Color(0xFF474747)
+                val innerColors = if (colors.isLight) {
+                    listOf(colors.panelTop, colors.panelMid, colors.panelBottom)
+                } else {
+                    listOf(Color(0xFF252525), Color(0xFF1B1B1B), Color(0xFF151515))
+                }
+                val innerDarkStroke = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF0B0B0B)
+                val innerLightStroke = if (colors.isLight) colors.panelTopHighlight else Color(0xFF3A3A3A)
+                val tabFill = if (colors.isLight) Color(0xFFD4D0C7) else Color(0xFF232323)
+                val tabStroke = if (colors.isLight) Color(0xFFA59F95) else Color(0xFF0B0B0B)
+                val tabInnerStroke = if (colors.isLight) Color(0xFFF2EFE9) else Color(0xFF363636)
                 val cardBitmap = createCachedImageBitmap(
                     widthPx = wPx,
                     heightPx = hPx,
@@ -629,16 +658,14 @@ private fun RivetedPlaylistHardwareCard(
                     val outerCr = CornerRadius(12.dp.toPx())
                     val innerCr = CornerRadius(9.dp.toPx())
 
-                    // Outer dark metallic chassis
+                    // Outer metallic chassis
                     drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color(0xFF323232), Color(0xFF202020), Color(0xFF171717))
-                        ),
+                        brush = Brush.verticalGradient(colors = chassisColors),
                         size = size,
                         cornerRadius = outerCr
                     )
                     drawRoundRect(
-                        color = Color(0xFF474747),
+                        color = outerStroke,
                         topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
                         size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
                         cornerRadius = outerCr,
@@ -648,22 +675,20 @@ private fun RivetedPlaylistHardwareCard(
                     // Inner recessed faceplate seam with sculpted corner rivet tabs
                     val inset = 6.5.dp.toPx()
                     drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color(0xFF252525), Color(0xFF1B1B1B), Color(0xFF151515))
-                        ),
+                        brush = Brush.verticalGradient(colors = innerColors),
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2, size.height - inset * 2),
                         cornerRadius = innerCr
                     )
                     drawRoundRect(
-                        color = Color(0xFF0B0B0B),
+                        color = innerDarkStroke,
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2, size.height - inset * 2),
                         cornerRadius = innerCr,
                         style = Stroke(width = 1.4.dp.toPx())
                     )
                     drawRoundRect(
-                        color = Color(0xFF3A3A3A),
+                        color = innerLightStroke,
                         topLeft = Offset(inset + 1.2.dp.toPx(), inset + 1.2.dp.toPx()),
                         size = Size(
                             size.width - (inset + 1.2.dp.toPx()) * 2,
@@ -683,18 +708,18 @@ private fun RivetedPlaylistHardwareCard(
                     )
                     corners.forEach { c ->
                         drawCircle(
-                            color = Color(0xFF232323),
+                            color = tabFill,
                             radius = tabRadius,
                             center = c
                         )
                         drawCircle(
-                            color = Color(0xFF0B0B0B),
+                            color = tabStroke,
                             radius = tabRadius,
                             center = c,
                             style = Stroke(width = 1.1.dp.toPx())
                         )
                         drawCircle(
-                            color = Color(0xFF363636),
+                            color = tabInnerStroke,
                             radius = tabRadius - 1.1.dp.toPx(),
                             center = c,
                             style = Stroke(width = 0.7.dp.toPx())
@@ -754,7 +779,7 @@ private fun RivetedPlaylistHardwareCard(
                 Text(
                     text = playlist.title,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.9.sp
@@ -768,7 +793,7 @@ private fun RivetedPlaylistHardwareCard(
                 Text(
                     text = "$songsWord • CREATED ${playlist.createdDateLabel}",
                     style = TabularMonospaceStyle.copy(
-                        color = Color(0xFF9E9E9E),
+                        color = if (colors.isLight) colors.textSecondary else Color(0xFF9E9E9E),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.4.sp
@@ -812,7 +837,7 @@ private fun RivetedPlaylistHardwareCard(
                             .testTag("btn_options_playlist_${playlist.id}"),
                         contentAlignment = Alignment.Center
                     ) {
-                        VerticalThreeDotsHardwareIcon(tint = Color(0xFFB5B5B5))
+                        VerticalThreeDotsHardwareIcon(tint = secondaryIconTint)
                     }
                 } else {
                     CompactPlaylistActionButton(
@@ -824,7 +849,7 @@ private fun RivetedPlaylistHardwareCard(
                         testTagName = "btn_delete_playlist_${playlist.id}",
                         contentDescriptionText = "Delete ${playlist.title}"
                     ) {
-                        MiniTrashCanHardwareIcon(tint = Color(0xFFB5B5B5))
+                        MiniTrashCanHardwareIcon(tint = secondaryIconTint)
                     }
                 }
             }
@@ -845,6 +870,7 @@ private fun PlaylistHardwareThumbnailBox(
     firstTrack: AudioTrack?,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val lazyArtBitmap by rememberLazyAlbumArt(
         song = firstTrack,
         maxDimensionPx = AlbumArtCacheManager.LIST_THUMBNAIL_MAX_PX,
@@ -859,12 +885,12 @@ private fun PlaylistHardwareThumbnailBox(
                 val outerR = CornerRadius(9.dp.toPx())
                 val innerR = CornerRadius(7.dp.toPx())
                 drawRoundRect(
-                    color = Color(0xFF0E0E0E),
+                    color = if (colors.isLight) colors.wellFill else Color(0xFF0E0E0E),
                     size = size,
                     cornerRadius = outerR
                 )
                 drawRoundRect(
-                    color = Color(0xFF3E3E3E),
+                    color = if (colors.isLight) colors.panelBorder else Color(0xFF3E3E3E),
                     size = size,
                     cornerRadius = outerR,
                     style = Stroke(width = 1.2.dp.toPx())
@@ -872,7 +898,11 @@ private fun PlaylistHardwareThumbnailBox(
                 val pad = 2.5.dp.toPx()
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF2B2B2B), Color(0xFF1D1D1D))
+                        colors = if (colors.isLight) {
+                            listOf(Color(0xFFC9C4BA), Color(0xFFBCB7AD))
+                        } else {
+                            listOf(Color(0xFF2B2B2B), Color(0xFF1D1D1D))
+                        }
                     ),
                     topLeft = Offset(pad, pad),
                     size = Size(size.width - pad * 2, size.height - pad * 2),
@@ -923,7 +953,7 @@ private fun PlaylistHardwareThumbnailBox(
                 Canvas(modifier = Modifier.size(32.dp)) {
                     val w = size.width
                     val h = size.height
-                    val tint = Color(0xFF9E9E9E)
+                    val tint = if (colors.isLight) colors.textSecondary else Color(0xFF9E9E9E)
                     val barStroke = 2.6.dp.toPx()
 
                     // 3 horizontal bars on left
@@ -1041,6 +1071,7 @@ private fun CompactPlaylistActionButton(
     contentDescriptionText: String,
     content: @Composable () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -1063,17 +1094,25 @@ private fun CompactPlaylistActionButton(
                 val outerR = CornerRadius(8.dp.toPx())
                 val innerR = CornerRadius(6.5.dp.toPx())
                 drawRoundRect(
-                    color = Color(0xFF0B0B0B),
+                    color = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF0B0B0B),
                     size = size,
                     cornerRadius = outerR
                 )
                 val pad = 1.4.dp.toPx()
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = if (isPressed) {
-                            listOf(Color(0xFF1C1C1C), Color(0xFF141414))
+                        colors = if (colors.isLight) {
+                            if (isPressed) {
+                                listOf(colors.capPressedTop, colors.capPressedBottom)
+                            } else {
+                                listOf(colors.capTop, colors.capMid, colors.capBottom)
+                            }
                         } else {
-                            listOf(Color(0xFF333333), Color(0xFF212121), Color(0xFF181818))
+                            if (isPressed) {
+                                listOf(Color(0xFF1C1C1C), Color(0xFF141414))
+                            } else {
+                                listOf(Color(0xFF333333), Color(0xFF212121), Color(0xFF181818))
+                            }
                         }
                     ),
                     topLeft = Offset(pad, pad),
@@ -1081,7 +1120,13 @@ private fun CompactPlaylistActionButton(
                     cornerRadius = innerR
                 )
                 drawRoundRect(
-                    color = if (isHighlighted) TelemetryOrange.copy(alpha = 0.85f) else Color(0xFF444444),
+                    color = if (isHighlighted) {
+                        colors.accentText.copy(alpha = 0.85f)
+                    } else if (colors.isLight) {
+                        Color(0xFF9C968C)
+                    } else {
+                        Color(0xFF444444)
+                    },
                     topLeft = Offset(pad, pad),
                     size = Size(size.width - pad * 2, size.height - pad * 2),
                     cornerRadius = innerR,
@@ -1117,7 +1162,8 @@ private fun CompactPlaylistActionButton(
 
 @Composable
 private fun MiniPlayPauseHardwareIcon(isPlaying: Boolean) {
-    val tint = if (isPlaying) TelemetryOrange else Color(0xFFB5B5B5)
+    val colors = LocalVinylColors.current
+    val tint = if (isPlaying) colors.accentText else if (colors.isLight) colors.textPrimary else Color(0xFFB5B5B5)
     Canvas(modifier = Modifier.size(width = 20.dp, height = 13.dp)) {
         val w = size.width
         val h = size.height
@@ -1219,6 +1265,7 @@ private fun PlaylistDetailTrackCard(
     onPlayClick: () -> Unit,
     onRemoveFromPlaylistClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val lazyArtBitmap by rememberLazyAlbumArt(
         song = track,
@@ -1236,17 +1283,25 @@ private fun PlaylistDetailTrackCard(
                 val cr = CornerRadius(10.dp.toPx())
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = if (isCurrentTrack) {
-                            listOf(Color(0xFF2B231D), Color(0xFF1B1714))
+                        colors = if (colors.isLight) {
+                            if (isCurrentTrack) {
+                                listOf(colors.rowSurfaceActiveTop, colors.rowSurfaceActiveBottom)
+                            } else {
+                                listOf(colors.rowSurfaceTop, colors.rowSurfaceBottom)
+                            }
                         } else {
-                            listOf(Color(0xFF242424), Color(0xFF171717))
+                            if (isCurrentTrack) {
+                                listOf(Color(0xFF2B231D), Color(0xFF1B1714))
+                            } else {
+                                listOf(Color(0xFF242424), Color(0xFF171717))
+                            }
                         }
                     ),
                     size = size,
                     cornerRadius = cr
                 )
                 drawRoundRect(
-                    color = if (isCurrentTrack) TelemetryOrange else Color(0xFF383838),
+                    color = if (isCurrentTrack) colors.accentText else if (colors.isLight) colors.panelBorder else Color(0xFF383838),
                     size = size,
                     cornerRadius = cr,
                     style = Stroke(width = if (isCurrentTrack) 1.4.dp.toPx() else 1.dp.toPx())
@@ -1273,7 +1328,7 @@ private fun PlaylistDetailTrackCard(
         Text(
             text = String.format(java.util.Locale.US, "%02d", orderNumber),
             style = TabularMonospaceStyle.copy(
-                color = if (isCurrentTrack) TelemetryOrange else TextMutedGray,
+                color = if (isCurrentTrack) colors.accentText else colors.textSecondary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1286,7 +1341,7 @@ private fun PlaylistDetailTrackCard(
             modifier = Modifier
                 .size(46.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xFF121212)),
+                .background(if (colors.isLight) colors.wellFill else Color(0xFF121212)),
             contentAlignment = Alignment.Center
         ) {
             if (artBitmap != null) {
@@ -1317,7 +1372,7 @@ private fun PlaylistDetailTrackCard(
             Text(
                 text = track.title,
                 style = TabularMonospaceStyle.copy(
-                    color = if (isCurrentTrack) TelemetryOrange else TextOffWhite,
+                    color = if (isCurrentTrack) colors.accentText else colors.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp
@@ -1329,7 +1384,7 @@ private fun PlaylistDetailTrackCard(
             Text(
                 text = "${track.artist} • ${formatDurationMmSs(track.durationMs)} • ${track.shortFormatLabel}",
                 style = TabularMonospaceStyle.copy(
-                    color = if (isPlaying) TelemetryOrange.copy(alpha = 0.9f) else TextMutedGray,
+                    color = if (isPlaying) colors.accentText.copy(alpha = 0.9f) else colors.textSecondary,
                     fontSize = 10.5.sp,
                     letterSpacing = 0.4.sp
                 ),
@@ -1348,7 +1403,7 @@ private fun PlaylistDetailTrackCard(
             testTagName = "btn_remove_track_from_playlist_${track.id}",
             contentDescriptionText = "Remove ${track.title} from playlist"
         ) {
-            MiniTrashCanHardwareIcon(tint = Color(0xFFB5B5B5))
+            MiniTrashCanHardwareIcon(tint = if (colors.isLight) colors.textSecondary else Color(0xFFB5B5B5))
         }
     }
 }
@@ -1358,6 +1413,7 @@ private fun EmptyPlaylistDetailPlaceholder(
     playlistTitle: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1368,7 +1424,7 @@ private fun EmptyPlaylistDetailPlaceholder(
         Text(
             text = "NO TRACKS IN $playlistTitle",
             style = TabularMonospaceStyle.copy(
-                color = TextOffWhite,
+                color = colors.textPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp
@@ -1378,7 +1434,7 @@ private fun EmptyPlaylistDetailPlaceholder(
         Text(
             text = "OPEN ANY SONG ON THE MAIN PLAYER AND TAP (⋮) → ADD TO PLAYLIST",
             style = TabularMonospaceStyle.copy(
-                color = TextMutedGray,
+                color = colors.textSecondary,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
                 letterSpacing = 0.6.sp

@@ -32,9 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MyApplicationTheme {
-                TurntableApp()
-            }
+            TurntableApp()
         }
     }
 }
@@ -46,6 +44,24 @@ fun TurntableApp(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
+
+    MyApplicationTheme(isLightTheme = uiState.isLightTheme) {
+        TurntableAppContent(
+            playerViewModel = playerViewModel,
+            uiState = uiState,
+            context = context,
+            lifecycleOwner = lifecycleOwner
+        )
+    }
+}
+
+@Composable
+private fun TurntableAppContent(
+    playerViewModel: PlayerViewModel,
+    uiState: com.example.audio.PlayerUiState,
+    context: android.content.Context,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner
+) {
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -215,6 +231,12 @@ fun TurntableApp(
         genreListState = playerViewModel.genreListState,
         playlistsListState = playerViewModel.playlistsListState,
         drillDownListState = playerViewModel.drillDownListState,
+        allSongsGridState = playerViewModel.allSongsGridState,
+        artistGridState = playerViewModel.artistGridState,
+        albumGridState = playerViewModel.albumGridState,
+        titleGridState = playerViewModel.titleGridState,
+        genreGridState = playerViewModel.genreGridState,
+        drillDownGridState = playerViewModel.drillDownGridState,
         modifier = Modifier.fillMaxSize()
     )
 }

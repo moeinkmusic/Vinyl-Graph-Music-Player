@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.content.res.Configuration
 import com.example.BuildConfig
 
 import android.graphics.Bitmap
@@ -16,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +39,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -49,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +83,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -107,19 +118,18 @@ import com.example.ui.components.LedIndicatorDot
 import com.example.ui.components.carbonWeaveBackground
 import com.example.ui.components.createCachedImageBitmap
 import com.example.ui.components.formatDurationMmSs
-import com.example.ui.theme.BraunLightTextPrimary
-import com.example.ui.theme.LedActiveOrange
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.TabularMonospaceStyle
-import com.example.ui.theme.TelemetryOrange
+import com.example.ui.theme.VinylColorPalette
 import kotlin.math.roundToInt
-import com.example.ui.theme.TextMutedGray
-import com.example.ui.theme.TextOffWhite
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
 private val WarmHardwareAmber = Color(0xFFD97B38)
 private val MutedPlaceholderAmber = Color(0xFF704A2E)
+private val LightHardwareAmber = Color(0xFFC44D08)
+private val LightPlaceholderAmber = Color(0xFF7E583E)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -131,6 +141,12 @@ fun LibraryBrowserScreen(
     titleListState: LazyListState = rememberLazyListState(),
     genreListState: LazyListState = rememberLazyListState(),
     drillDownListState: LazyListState = rememberLazyListState(),
+    allSongsGridState: LazyGridState = rememberLazyGridState(),
+    artistGridState: LazyGridState = rememberLazyGridState(),
+    albumGridState: LazyGridState = rememberLazyGridState(),
+    titleGridState: LazyGridState = rememberLazyGridState(),
+    genreGridState: LazyGridState = rememberLazyGridState(),
+    drillDownGridState: LazyGridState = rememberLazyGridState(),
     onSetDrillDown: (LibraryDrillDown?) -> Unit = {},
     onCloseBrowser: () -> Unit,
     onSwitchCategory: (BrowseCategory) -> Unit,
@@ -142,7 +158,8 @@ fun LibraryBrowserScreen(
 ) {
     val activeCategory = uiState.activeBrowseCategory
     val currentDrillDown = uiState.activeDrillDown
-    var searchQuery by remember(activeCategory, currentDrillDown?.title) { mutableStateOf("") }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var searchQuery by rememberSaveable(activeCategory, currentDrillDown?.title) { mutableStateOf("") }
 
     val handleBack = {
         if (currentDrillDown != null) {
@@ -224,8 +241,9 @@ fun LibraryBrowserScreen(
             }
     }
 
+    val colors = LocalVinylColors.current
     val normalizedQuery = searchQuery.trim()
-    val headerTextColor = if (uiState.isLightTheme) BraunLightTextPrimary else TextOffWhite
+    val headerTextColor = colors.textPrimary
 
     // Matching 180ms GPU-accelerated fade-in transition when entering the Library Browser
     val entryAlpha = remember { Animatable(0f) }
@@ -239,7 +257,7 @@ fun LibraryBrowserScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .carbonWeaveBackground(isLightTheme = uiState.isLightTheme)
+            .carbonWeaveBackground(isLightTheme = colors.isLight)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("library_browser_screen"),
         contentAlignment = Alignment.TopCenter
@@ -247,8 +265,8 @@ fun LibraryBrowserScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 520.dp)
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .widthIn(max = if (isLandscape) 1280.dp else 520.dp)
+                .padding(horizontal = 14.dp, vertical = if (isLandscape) 3.dp else 6.dp)
                 .graphicsLayer {
                     alpha = entryAlpha.value
                 },
@@ -268,10 +286,11 @@ fun LibraryBrowserScreen(
                     if (newCategory != activeCategory) {
                         onSwitchCategory(newCategory)
                     }
-                }
+                },
+                isLandscape = isLandscape
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
 
             // 2. HARDWARE SEARCH BOX
             val placeholderText = if (currentDrillDown != null) {
@@ -287,7 +306,7 @@ fun LibraryBrowserScreen(
                 onClearQuery = { searchQuery = "" }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 6.dp else 8.dp))
 
             // 3. MAIN LIST CONTENT + SCROLLBAR / A-Z QUICK-SCROLL INDEX RAIL
             Box(
@@ -319,44 +338,86 @@ fun LibraryBrowserScreen(
                     }
 
                     Row(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = drillDownListState,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("drilldown_tracks_list"),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 8.dp)
-                        ) {
-                            items(
-                                items = filteredDrillTracks,
-                                key = { it.id },
-                                contentType = { "track_row" }
-                            ) { track ->
-                                AllSongsTrackCard(
-                                    track = track,
-                                    isCurrentTrack = track.id == uiState.currentTrack?.id,
-                                    isPlaying = uiState.isPlaying && track.id == uiState.currentTrack?.id,
-                                    hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                    onClick = {
-                                        // Pass exclusively the filtered detail list in its current sort order
-                                        onPlayTrackWithQueue(
-                                            track,
-                                            filteredDrillTracks.ifEmpty { currentDrillDown.tracks },
-                                            drillQueueContext
-                                        )
-                                    }
-                                )
+                        if (isLandscape) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                state = drillDownGridState,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("drilldown_tracks_list"),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(bottom = 8.dp)
+                            ) {
+                                gridItems(
+                                    items = filteredDrillTracks,
+                                    key = { it.id },
+                                    contentType = { "track_row" }
+                                ) { track ->
+                                    AllSongsTrackCard(
+                                        track = track,
+                                        isCurrentTrack = track.id == uiState.currentTrack?.id,
+                                        isPlaying = uiState.isPlaying && track.id == uiState.currentTrack?.id,
+                                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                        onClick = {
+                                            onPlayTrackWithQueue(
+                                                track,
+                                                filteredDrillTracks.ifEmpty { currentDrillDown.tracks },
+                                                drillQueueContext
+                                            )
+                                        }
+                                    )
+                                }
                             }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            LibraryMetallicGridScrollIndicator(
+                                gridState = drillDownGridState,
+                                totalItems = filteredDrillTracks.size,
+                                modifier = Modifier
+                                    .width(8.dp)
+                                    .fillMaxHeight()
+                            )
+                        } else {
+                            LazyColumn(
+                                state = drillDownListState,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("drilldown_tracks_list"),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(bottom = 8.dp)
+                            ) {
+                                items(
+                                    items = filteredDrillTracks,
+                                    key = { it.id },
+                                    contentType = { "track_row" }
+                                ) { track ->
+                                    AllSongsTrackCard(
+                                        track = track,
+                                        isCurrentTrack = track.id == uiState.currentTrack?.id,
+                                        isPlaying = uiState.isPlaying && track.id == uiState.currentTrack?.id,
+                                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                        onClick = {
+                                            // Pass exclusively the filtered detail list in its current sort order
+                                            onPlayTrackWithQueue(
+                                                track,
+                                                filteredDrillTracks.ifEmpty { currentDrillDown.tracks },
+                                                drillQueueContext
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            LibraryMetallicScrollIndicator(
+                                listState = drillDownListState,
+                                totalItems = filteredDrillTracks.size,
+                                modifier = Modifier
+                                    .width(8.dp)
+                                    .fillMaxHeight()
+                            )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        LibraryMetallicScrollIndicator(
-                            listState = drillDownListState,
-                            totalItems = filteredDrillTracks.size,
-                            modifier = Modifier
-                                .width(8.dp)
-                                .fillMaxHeight()
-                        )
                     }
                 } else {
                     when (activeCategory) {
@@ -373,43 +434,85 @@ fun LibraryBrowserScreen(
                             }
 
                             Row(modifier = Modifier.fillMaxSize()) {
-                                LazyColumn(
-                                    state = allSongsListState,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("all_songs_list"),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    items(
-                                        items = filteredSongs,
-                                        key = { it.id },
-                                        contentType = { "track_row" }
-                                    ) { track ->
-                                        AllSongsTrackCard(
-                                            track = track,
-                                            isCurrentTrack = track.id == uiState.currentTrack?.id,
-                                            isPlaying = uiState.isPlaying && track.id == uiState.currentTrack?.id,
-                                            hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                            onClick = {
-                                                onPlayTrackWithQueue(
-                                                    track,
-                                                    filteredSongs.ifEmpty { allSongsSorted },
-                                                    "ALL_SONGS"
-                                                )
-                                            }
-                                        )
+                                if (isLandscape) {
+                                    LazyVerticalGrid(
+                                        columns = GridCells.Fixed(2),
+                                        state = allSongsGridState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("all_songs_list"),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        gridItems(
+                                            items = filteredSongs,
+                                            key = { it.id },
+                                            contentType = { "track_row" }
+                                        ) { track ->
+                                            AllSongsTrackCard(
+                                                track = track,
+                                                isCurrentTrack = track.id == uiState.currentTrack?.id,
+                                                isPlaying = uiState.isPlaying && track.id == uiState.currentTrack?.id,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onClick = {
+                                                    onPlayTrackWithQueue(
+                                                        track,
+                                                        filteredSongs.ifEmpty { allSongsSorted },
+                                                        "ALL_SONGS"
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicGridScrollIndicator(
+                                        gridState = allSongsGridState,
+                                        totalItems = filteredSongs.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
+                                } else {
+                                    LazyColumn(
+                                        state = allSongsListState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("all_songs_list"),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        items(
+                                            items = filteredSongs,
+                                            key = { it.id },
+                                            contentType = { "track_row" }
+                                        ) { track ->
+                                            AllSongsTrackCard(
+                                                track = track,
+                                                isCurrentTrack = track.id == uiState.currentTrack?.id,
+                                                isPlaying = uiState.isPlaying && track.id == uiState.currentTrack?.id,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onClick = {
+                                                    onPlayTrackWithQueue(
+                                                        track,
+                                                        filteredSongs.ifEmpty { allSongsSorted },
+                                                        "ALL_SONGS"
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicScrollIndicator(
+                                        listState = allSongsListState,
+                                        totalItems = filteredSongs.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                LibraryMetallicScrollIndicator(
-                                    listState = allSongsListState,
-                                    totalItems = filteredSongs.size,
-                                    modifier = Modifier
-                                        .width(8.dp)
-                                        .fillMaxHeight()
-                                )
                             }
                         }
 
@@ -425,54 +528,107 @@ fun LibraryBrowserScreen(
                             }
 
                             Row(modifier = Modifier.fillMaxSize()) {
-                                LazyColumn(
-                                    state = artistListState,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("artists_list"),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    items(
-                                        items = filteredArtists,
-                                        key = { "artist_${it.artistName}" },
-                                        contentType = { "artist_group" }
-                                    ) { group ->
-                                        val isPlayingArtist = uiState.currentTrack?.artist == group.artistName
-                                        ArtistGroupCard(
-                                            group = group,
-                                            isActiveArtist = isPlayingArtist,
-                                            hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                            onCardClick = {
-                                                onSetDrillDown(
-                                                    LibraryDrillDown(
-                                                        parentCategory = BrowseCategory.ARTIST,
-                                                        title = group.artistName,
-                                                        tracks = group.tracks
+                                if (isLandscape) {
+                                    LazyVerticalGrid(
+                                        columns = GridCells.Fixed(2),
+                                        state = artistGridState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("artists_list"),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        gridItems(
+                                            items = filteredArtists,
+                                            key = { "artist_${it.artistName}" },
+                                            contentType = { "artist_group" }
+                                        ) { group ->
+                                            val isPlayingArtist = uiState.currentTrack?.artist == group.artistName
+                                            ArtistGroupCard(
+                                                group = group,
+                                                isActiveArtist = isPlayingArtist,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onCardClick = {
+                                                    onSetDrillDown(
+                                                        LibraryDrillDown(
+                                                            parentCategory = BrowseCategory.ARTIST,
+                                                            title = group.artistName,
+                                                            tracks = group.tracks
+                                                        )
                                                     )
-                                                )
-                                            },
-                                            onQuickPlayClick = {
-                                                group.tracks.firstOrNull()?.let { first ->
-                                                    onPlayTrackWithQueue(
-                                                        first,
-                                                        group.tracks,
-                                                        "ARTIST:${group.artistName}"
-                                                    )
+                                                },
+                                                onQuickPlayClick = {
+                                                    group.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrackWithQueue(
+                                                            first,
+                                                            group.tracks,
+                                                            "ARTIST:${group.artistName}"
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                        )
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicGridScrollIndicator(
+                                        gridState = artistGridState,
+                                        totalItems = filteredArtists.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
+                                } else {
+                                    LazyColumn(
+                                        state = artistListState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("artists_list"),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        items(
+                                            items = filteredArtists,
+                                            key = { "artist_${it.artistName}" },
+                                            contentType = { "artist_group" }
+                                        ) { group ->
+                                            val isPlayingArtist = uiState.currentTrack?.artist == group.artistName
+                                            ArtistGroupCard(
+                                                group = group,
+                                                isActiveArtist = isPlayingArtist,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onCardClick = {
+                                                    onSetDrillDown(
+                                                        LibraryDrillDown(
+                                                            parentCategory = BrowseCategory.ARTIST,
+                                                            title = group.artistName,
+                                                            tracks = group.tracks
+                                                        )
+                                                    )
+                                                },
+                                                onQuickPlayClick = {
+                                                    group.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrackWithQueue(
+                                                            first,
+                                                            group.tracks,
+                                                            "ARTIST:${group.artistName}"
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicScrollIndicator(
+                                        listState = artistListState,
+                                        totalItems = filteredArtists.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                LibraryMetallicScrollIndicator(
-                                    listState = artistListState,
-                                    totalItems = filteredArtists.size,
-                                    modifier = Modifier
-                                        .width(8.dp)
-                                        .fillMaxHeight()
-                                )
                             }
                         }
 
@@ -489,54 +645,107 @@ fun LibraryBrowserScreen(
                             }
 
                             Row(modifier = Modifier.fillMaxSize()) {
-                                LazyColumn(
-                                    state = albumListState,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("albums_list"),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    items(
-                                        items = filteredAlbums,
-                                        key = { "album_${it.albumName}" },
-                                        contentType = { "album_group" }
-                                    ) { group ->
-                                        val isPlayingAlbum = uiState.currentTrack?.album == group.albumName
-                                        AlbumGroupCard(
-                                            group = group,
-                                            isActiveAlbum = isPlayingAlbum,
-                                            hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                            onCardClick = {
-                                                onSetDrillDown(
-                                                    LibraryDrillDown(
-                                                        parentCategory = BrowseCategory.ALBUM,
-                                                        title = group.albumName,
-                                                        tracks = group.tracks
+                                if (isLandscape) {
+                                    LazyVerticalGrid(
+                                        columns = GridCells.Fixed(2),
+                                        state = albumGridState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("albums_list"),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        gridItems(
+                                            items = filteredAlbums,
+                                            key = { "album_${it.albumName}" },
+                                            contentType = { "album_group" }
+                                        ) { group ->
+                                            val isPlayingAlbum = uiState.currentTrack?.album == group.albumName
+                                            AlbumGroupCard(
+                                                group = group,
+                                                isActiveAlbum = isPlayingAlbum,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onCardClick = {
+                                                    onSetDrillDown(
+                                                        LibraryDrillDown(
+                                                            parentCategory = BrowseCategory.ALBUM,
+                                                            title = group.albumName,
+                                                            tracks = group.tracks
+                                                        )
                                                     )
-                                                )
-                                            },
-                                            onQuickPlayClick = {
-                                                group.tracks.firstOrNull()?.let { first ->
-                                                    onPlayTrackWithQueue(
-                                                        first,
-                                                        group.tracks,
-                                                        "ALBUM:${group.albumName}"
-                                                    )
+                                                },
+                                                onQuickPlayClick = {
+                                                    group.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrackWithQueue(
+                                                            first,
+                                                            group.tracks,
+                                                            "ALBUM:${group.albumName}"
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                        )
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicGridScrollIndicator(
+                                        gridState = albumGridState,
+                                        totalItems = filteredAlbums.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
+                                } else {
+                                    LazyColumn(
+                                        state = albumListState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("albums_list"),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        items(
+                                            items = filteredAlbums,
+                                            key = { "album_${it.albumName}" },
+                                            contentType = { "album_group" }
+                                        ) { group ->
+                                            val isPlayingAlbum = uiState.currentTrack?.album == group.albumName
+                                            AlbumGroupCard(
+                                                group = group,
+                                                isActiveAlbum = isPlayingAlbum,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onCardClick = {
+                                                    onSetDrillDown(
+                                                        LibraryDrillDown(
+                                                            parentCategory = BrowseCategory.ALBUM,
+                                                            title = group.albumName,
+                                                            tracks = group.tracks
+                                                        )
+                                                    )
+                                                },
+                                                onQuickPlayClick = {
+                                                    group.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrackWithQueue(
+                                                            first,
+                                                            group.tracks,
+                                                            "ALBUM:${group.albumName}"
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicScrollIndicator(
+                                        listState = albumListState,
+                                        totalItems = filteredAlbums.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                LibraryMetallicScrollIndicator(
-                                    listState = albumListState,
-                                    totalItems = filteredAlbums.size,
-                                    modifier = Modifier
-                                        .width(8.dp)
-                                        .fillMaxHeight()
-                                )
                             }
                         }
 
@@ -568,42 +777,87 @@ fun LibraryBrowserScreen(
                             }
 
                             Row(modifier = Modifier.fillMaxSize()) {
-                                LazyColumn(
-                                    state = titleListState,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("title_az_list"),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    groupedByLetter.forEach { (letter, tracksForLetter) ->
-                                        stickyHeader(
-                                            key = "header_$letter",
-                                            contentType = "section_header"
-                                        ) {
-                                            AlphabetSectionBadge(
-                                                letter = letter,
-                                                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
-                                            )
+                                if (isLandscape) {
+                                    LazyVerticalGrid(
+                                        columns = GridCells.Fixed(2),
+                                        state = titleGridState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("title_az_list"),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        groupedByLetter.forEach { (letter, tracksForLetter) ->
+                                            item(
+                                                key = "header_$letter",
+                                                span = { GridItemSpan(maxLineSpan) },
+                                                contentType = "section_header"
+                                            ) {
+                                                AlphabetSectionBadge(
+                                                    letter = letter,
+                                                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                                                )
+                                            }
+                                            gridItems(
+                                                items = tracksForLetter,
+                                                key = { it.id },
+                                                contentType = { "title_row" }
+                                            ) { track ->
+                                                TitleScreenTrackCard(
+                                                    track = track,
+                                                    isCurrentTrack = track.id == uiState.currentTrack?.id,
+                                                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                    onClick = {
+                                                        onPlayTrackWithQueue(
+                                                            track,
+                                                            filteredTitles.ifEmpty { allSongsSorted },
+                                                            "TITLE"
+                                                        )
+                                                    }
+                                                )
+                                            }
                                         }
-                                        items(
-                                            items = tracksForLetter,
-                                            key = { it.id },
-                                            contentType = { "title_row" }
-                                        ) { track ->
-                                            TitleScreenTrackCard(
-                                                track = track,
-                                                isCurrentTrack = track.id == uiState.currentTrack?.id,
-                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                                onClick = {
-                                                    onPlayTrackWithQueue(
-                                                        track,
-                                                        filteredTitles.ifEmpty { allSongsSorted },
-                                                        "TITLE"
-                                                    )
-                                                }
-                                            )
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        state = titleListState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("title_az_list"),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        groupedByLetter.forEach { (letter, tracksForLetter) ->
+                                            stickyHeader(
+                                                key = "header_$letter",
+                                                contentType = "section_header"
+                                            ) {
+                                                AlphabetSectionBadge(
+                                                    letter = letter,
+                                                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                                                )
+                                            }
+                                            items(
+                                                items = tracksForLetter,
+                                                key = { it.id },
+                                                contentType = { "title_row" }
+                                            ) { track ->
+                                                TitleScreenTrackCard(
+                                                    track = track,
+                                                    isCurrentTrack = track.id == uiState.currentTrack?.id,
+                                                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                    onClick = {
+                                                        onPlayTrackWithQueue(
+                                                            track,
+                                                            filteredTitles.ifEmpty { allSongsSorted },
+                                                            "TITLE"
+                                                        )
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -616,14 +870,17 @@ fun LibraryBrowserScreen(
                                     hapticsEnabled = uiState.hapticFeedbackEnabled,
                                     onLetterSelected = { letter ->
                                         val targetIdx = letterToItemIndex[letter] ?: run {
-                                            // Jump to the closest preceding or following available section
                                             letterToItemIndex.entries
                                                 .minByOrNull { kotlin.math.abs(it.key - letter) }
                                                 ?.value
                                         }
                                         if (targetIdx != null) {
                                             coroutineScope.launch {
-                                                titleListState.scrollToItem(targetIdx)
+                                                if (isLandscape) {
+                                                    titleGridState.scrollToItem(targetIdx)
+                                                } else {
+                                                    titleListState.scrollToItem(targetIdx)
+                                                }
                                             }
                                         }
                                     },
@@ -646,54 +903,107 @@ fun LibraryBrowserScreen(
                             }
 
                             Row(modifier = Modifier.fillMaxSize()) {
-                                LazyColumn(
-                                    state = genreListState,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .testTag("genres_list"),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    items(
-                                        items = filteredGenres,
-                                        key = { "genre_${it.genreName}" },
-                                        contentType = { "genre_group" }
-                                    ) { group ->
-                                        val isPlayingGenre = uiState.currentTrack?.genre == group.genreName
-                                        GenreGroupCard(
-                                            group = group,
-                                            isActiveGenre = isPlayingGenre,
-                                            hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                            onCardClick = {
-                                                onSetDrillDown(
-                                                    LibraryDrillDown(
-                                                        parentCategory = BrowseCategory.GENRE,
-                                                        title = group.genreName,
-                                                        tracks = group.tracks
+                                if (isLandscape) {
+                                    LazyVerticalGrid(
+                                        columns = GridCells.Fixed(2),
+                                        state = genreGridState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("genres_list"),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        gridItems(
+                                            items = filteredGenres,
+                                            key = { "genre_${it.genreName}" },
+                                            contentType = { "genre_group" }
+                                        ) { group ->
+                                            val isPlayingGenre = uiState.currentTrack?.genre == group.genreName
+                                            GenreGroupCard(
+                                                group = group,
+                                                isActiveGenre = isPlayingGenre,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onCardClick = {
+                                                    onSetDrillDown(
+                                                        LibraryDrillDown(
+                                                            parentCategory = BrowseCategory.GENRE,
+                                                            title = group.genreName,
+                                                            tracks = group.tracks
+                                                        )
                                                     )
-                                                )
-                                            },
-                                            onQuickPlayClick = {
-                                                group.tracks.firstOrNull()?.let { first ->
-                                                    onPlayTrackWithQueue(
-                                                        first,
-                                                        group.tracks,
-                                                        "GENRE:${group.genreName}"
-                                                    )
+                                                },
+                                                onQuickPlayClick = {
+                                                    group.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrackWithQueue(
+                                                            first,
+                                                            group.tracks,
+                                                            "GENRE:${group.genreName}"
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                        )
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicGridScrollIndicator(
+                                        gridState = genreGridState,
+                                        totalItems = filteredGenres.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
+                                } else {
+                                    LazyColumn(
+                                        state = genreListState,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .testTag("genres_list"),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        items(
+                                            items = filteredGenres,
+                                            key = { "genre_${it.genreName}" },
+                                            contentType = { "genre_group" }
+                                        ) { group ->
+                                            val isPlayingGenre = uiState.currentTrack?.genre == group.genreName
+                                            GenreGroupCard(
+                                                group = group,
+                                                isActiveGenre = isPlayingGenre,
+                                                hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                                onCardClick = {
+                                                    onSetDrillDown(
+                                                        LibraryDrillDown(
+                                                            parentCategory = BrowseCategory.GENRE,
+                                                            title = group.genreName,
+                                                            tracks = group.tracks
+                                                        )
+                                                    )
+                                                },
+                                                onQuickPlayClick = {
+                                                    group.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrackWithQueue(
+                                                            first,
+                                                            group.tracks,
+                                                            "GENRE:${group.genreName}"
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LibraryMetallicScrollIndicator(
+                                        listState = genreListState,
+                                        totalItems = filteredGenres.size,
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .fillMaxHeight()
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                LibraryMetallicScrollIndicator(
-                                    listState = genreListState,
-                                    totalItems = filteredGenres.size,
-                                    modifier = Modifier
-                                        .width(8.dp)
-                                        .fillMaxHeight()
-                                )
                             }
                         }
                     }
@@ -728,7 +1038,7 @@ fun LibraryBrowserScreen(
                 Text(
                     text = uiState.currentTrack?.formattedSampleRate ?: "44100Hz",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         letterSpacing = 0.5.sp
                     )
@@ -736,7 +1046,7 @@ fun LibraryBrowserScreen(
                 Text(
                     text = "BUILD ${BuildConfig.VERSION_NAME.removeSuffix(".0")}",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         letterSpacing = 0.5.sp
                     )
@@ -744,7 +1054,7 @@ fun LibraryBrowserScreen(
                 Text(
                     text = uiState.currentTrack?.formattedBitrate ?: "320kbps",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         letterSpacing = 0.5.sp
                     )
@@ -766,8 +1076,10 @@ private fun LibraryBrowserTopHeader(
     highContrastLed: Boolean,
     hapticsEnabled: Boolean,
     onBackClick: () -> Unit,
-    onSelectTab: (BrowseCategory) -> Unit
+    onSelectTab: (BrowseCategory) -> Unit,
+    isLandscape: Boolean = false
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -776,6 +1088,7 @@ private fun LibraryBrowserTopHeader(
         animationSpec = tween(60),
         label = "browserBackScale"
     )
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -823,13 +1136,13 @@ private fun LibraryBrowserTopHeader(
                             val outerR = CornerRadius(7.dp.toPx())
                             val innerR = CornerRadius(5.5.dp.toPx())
                             drawRoundRect(
-                                color = Color(0xFF0A0A0A),
+                                color = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF0A0A0A),
                                 size = size,
                                 cornerRadius = outerR
                             )
                             val pad = 1.8.dp.toPx()
                             drawRoundRect(
-                                color = Color(0xFF3A3A3A),
+                                color = if (colors.isLight) colors.panelTopHighlight else Color(0xFF3A3A3A),
                                 topLeft = Offset(pad, pad),
                                 size = Size(size.width - pad * 2, size.height - pad * 2),
                                 cornerRadius = innerR,
@@ -838,10 +1151,18 @@ private fun LibraryBrowserTopHeader(
                             val capPad = 2.8.dp.toPx()
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    colors = if (isPressed) {
-                                        listOf(Color(0xFF1C1C1C), Color(0xFF282828))
+                                    colors = if (colors.isLight) {
+                                        if (isPressed) {
+                                            listOf(colors.capPressedTop, colors.capPressedBottom)
+                                        } else {
+                                            listOf(colors.capTop, colors.capMid, colors.capBottom)
+                                        }
                                     } else {
-                                        listOf(Color(0xFF474747), Color(0xFF2B2B2B), Color(0xFF1E1E1E))
+                                        if (isPressed) {
+                                            listOf(Color(0xFF1C1C1C), Color(0xFF282828))
+                                        } else {
+                                            listOf(Color(0xFF474747), Color(0xFF2B2B2B), Color(0xFF1E1E1E))
+                                        }
                                     }
                                 ),
                                 topLeft = Offset(capPad, capPad),
@@ -854,15 +1175,16 @@ private fun LibraryBrowserTopHeader(
                     Canvas(modifier = Modifier.size(18.dp)) {
                         val cy = size.height / 2f
                         val w = size.width
+                        val arrowColor = if (colors.isLight) colors.textPrimary else Color(0xFF141414)
                         val arrowHead = Path().apply {
                             moveTo(w * 0.18f, cy)
                             lineTo(w * 0.48f, cy - size.height * 0.28f)
                             lineTo(w * 0.48f, cy + size.height * 0.28f)
                             close()
                         }
-                        drawPath(arrowHead, color = Color(0xFF141414))
+                        drawPath(arrowHead, color = arrowColor)
                         drawLine(
-                            color = Color(0xFF141414),
+                            color = arrowColor,
                             start = Offset(w * 0.42f, cy),
                             end = Offset(w * 0.82f, cy),
                             strokeWidth = 2.6.dp.toPx(),
@@ -904,7 +1226,7 @@ private fun LibraryBrowserTopHeader(
             Text(
                 text = "BACK",
                 style = TabularMonospaceStyle.copy(
-                    color = TelemetryOrange,
+                    color = colors.accentText,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.5.sp
@@ -930,8 +1252,12 @@ private fun LibraryBrowserTopHeader(
             )
 
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (isLandscape) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+                    ),
+                horizontalArrangement = if (isLandscape) Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally) else Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEach { tab ->
@@ -952,7 +1278,7 @@ private fun LibraryBrowserTopHeader(
                         Text(
                             text = tab.tabLabel,
                             style = TabularMonospaceStyle.copy(
-                                color = if (isSelected) LedActiveOrange else WarmHardwareAmber.copy(alpha = 0.82f),
+                                color = if (isSelected) colors.accentLed else amberText.copy(alpha = 0.85f),
                                 fontSize = 9.2.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 letterSpacing = 0.2.sp
@@ -964,7 +1290,7 @@ private fun LibraryBrowserTopHeader(
                                 .width(20.dp)
                                 .height(2.dp)
                                 .background(
-                                    color = if (isSelected) LedActiveOrange else Color.Transparent,
+                                    color = if (isSelected) colors.accentLed else Color.Transparent,
                                     shape = RoundedCornerShape(1.dp)
                                 )
                         )
@@ -988,15 +1314,18 @@ private fun HardwareSearchBox(
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
+    val amberIcon = if (colors.isLight) colors.accentText else WarmHardwareAmber
+    val placeholderColor = if (colors.isLight) LightPlaceholderAmber else MutedPlaceholderAmber
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .shadow(elevation = 6.dp, shape = RoundedCornerShape(11.dp))
+            .shadow(elevation = if (colors.isLight) 3.dp else 6.dp, shape = RoundedCornerShape(11.dp), ambientColor = colors.panelDropShadow, spotColor = colors.panelDropShadow)
             .clip(RoundedCornerShape(11.dp))
             .drawBehind {
                 val outerR = CornerRadius(11.dp.toPx())
@@ -1006,16 +1335,20 @@ private fun HardwareSearchBox(
                 // Outer metallic rim
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF424242), Color(0xFF222222))
+                        colors = if (colors.isLight) {
+                            listOf(Color(0xFFF5F2EC), Color(0xFFB5AFA5))
+                        } else {
+                            listOf(Color(0xFF424242), Color(0xFF222222))
+                        }
                     ),
                     size = size,
                     cornerRadius = outerR
                 )
 
-                // Dark inner plate
+                // Recessed inner well plate
                 val pad = 2.8.dp.toPx()
                 drawRoundRect(
-                    color = Color(0xFF141414),
+                    color = if (colors.isLight) colors.wellFill else Color(0xFF141414),
                     topLeft = Offset(pad, pad),
                     size = Size(size.width - pad * 2, size.height - pad * 2),
                     cornerRadius = midR
@@ -1024,7 +1357,7 @@ private fun HardwareSearchBox(
                 // Crisp Braun orange inner accent border matching the mockups
                 val borderPad = 4.2.dp.toPx()
                 drawRoundRect(
-                    color = if (isFocused) LedActiveOrange else Color(0xFFD96528),
+                    color = if (isFocused) colors.accentLed else if (colors.isLight) colors.accentText.copy(alpha = 0.78f) else Color(0xFFD96528),
                     topLeft = Offset(borderPad, borderPad),
                     size = Size(size.width - borderPad * 2, size.height - borderPad * 2),
                     cornerRadius = innerR,
@@ -1045,13 +1378,13 @@ private fun HardwareSearchBox(
                 val cx = size.width * 0.42f
                 val cy = size.height * 0.42f
                 drawCircle(
-                    color = WarmHardwareAmber,
+                    color = amberIcon,
                     radius = r,
                     center = Offset(cx, cy),
                     style = Stroke(width = 1.8.dp.toPx())
                 )
                 drawLine(
-                    color = WarmHardwareAmber,
+                    color = amberIcon,
                     start = Offset(cx + r * 0.72f, cy + r * 0.72f),
                     end = Offset(size.width * 0.88f, size.height * 0.88f),
                     strokeWidth = 2.dp.toPx(),
@@ -1070,7 +1403,7 @@ private fun HardwareSearchBox(
                         Text(
                             text = placeholder,
                             style = TabularMonospaceStyle.copy(
-                                color = MutedPlaceholderAmber,
+                                color = placeholderColor,
                                 fontSize = 14.sp,
                                 letterSpacing = 1.1.sp
                             ),
@@ -1082,7 +1415,7 @@ private fun HardwareSearchBox(
                             modifier = Modifier
                                 .width(1.5.dp)
                                 .height(16.dp)
-                                .background(LedActiveOrange)
+                                .background(colors.accentLed)
                         )
                     }
                 }
@@ -1092,11 +1425,11 @@ private fun HardwareSearchBox(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 14.sp,
                         letterSpacing = 1.sp
                     ),
-                    cursorBrush = SolidColor(LedActiveOrange),
+                    cursorBrush = SolidColor(colors.accentLed),
                     modifier = Modifier
                         .fillMaxWidth()
                         .onFocusChanged { isFocused = it.isFocused }
@@ -1122,14 +1455,14 @@ private fun HardwareSearchBox(
                 ) {
                     Canvas(modifier = Modifier.size(12.dp)) {
                         drawLine(
-                            color = WarmHardwareAmber,
+                            color = amberIcon,
                             start = Offset(0f, 0f),
                             end = Offset(size.width, size.height),
                             strokeWidth = 1.8.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                         drawLine(
-                            color = WarmHardwareAmber,
+                            color = amberIcon,
                             start = Offset(size.width, 0f),
                             end = Offset(0f, size.height),
                             strokeWidth = 1.8.dp.toPx(),
@@ -1153,16 +1486,41 @@ private fun LibraryFramedRowCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(10.dp))
+            .shadow(elevation = if (colors.isLight) 2.5.dp else 4.dp, shape = RoundedCornerShape(10.dp), ambientColor = colors.panelDropShadow, spotColor = colors.panelDropShadow)
             .clip(RoundedCornerShape(10.dp))
             .drawWithCache {
                 val wPx = size.width.roundToInt().coerceAtLeast(2)
                 val hPx = size.height.roundToInt().coerceAtLeast(2)
+                val outerColor = if (colors.isLight) Color(0xFFB0AAA0) else Color(0xFF080808)
+                val rimColors = if (colors.isLight) {
+                    if (isHighlighted) {
+                        listOf(colors.accentLed, Color(0xFFC25818))
+                    } else {
+                        listOf(Color(0xFFF5F2EC), Color(0xFFCBC6BC))
+                    }
+                } else {
+                    if (isHighlighted) {
+                        listOf(Color(0xFF6B4832), Color(0xFF3A281D))
+                    } else {
+                        listOf(Color(0xFF4A4A4A), Color(0xFF262626))
+                    }
+                }
+                val trenchColor = if (colors.isLight) Color(0xFFC2BDB3) else Color(0xFF0D0D0D)
+                val plateColors = if (colors.isLight) {
+                    if (isHighlighted) {
+                        listOf(colors.rowSurfaceActiveTop, colors.rowSurfaceActiveBottom)
+                    } else {
+                        listOf(colors.rowSurfaceTop, colors.panelMid, colors.rowSurfaceBottom)
+                    }
+                } else {
+                    listOf(Color(0xFF212121), Color(0xFF181818), Color(0xFF141414))
+                }
                 val rowBitmap = createCachedImageBitmap(
                     widthPx = wPx,
                     heightPx = hPx,
@@ -1173,20 +1531,14 @@ private fun LibraryFramedRowCard(
                     val innerR = CornerRadius(7.dp.toPx())
 
                     drawRoundRect(
-                        color = Color(0xFF080808),
+                        color = outerColor,
                         size = size,
                         cornerRadius = outerR
                     )
 
                     val rimPad = 1.dp.toPx()
                     drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = if (isHighlighted) {
-                                listOf(Color(0xFF6B4832), Color(0xFF3A281D))
-                            } else {
-                                listOf(Color(0xFF4A4A4A), Color(0xFF262626))
-                            }
-                        ),
+                        brush = Brush.verticalGradient(colors = rimColors),
                         topLeft = Offset(rimPad, rimPad),
                         size = Size(size.width - rimPad * 2, size.height - rimPad * 2),
                         cornerRadius = midR
@@ -1194,7 +1546,7 @@ private fun LibraryFramedRowCard(
 
                     val trenchPad = 2.8.dp.toPx()
                     drawRoundRect(
-                        color = Color(0xFF0D0D0D),
+                        color = trenchColor,
                         topLeft = Offset(trenchPad, trenchPad),
                         size = Size(size.width - trenchPad * 2, size.height - trenchPad * 2),
                         cornerRadius = innerR
@@ -1202,9 +1554,7 @@ private fun LibraryFramedRowCard(
 
                     val platePad = 4.dp.toPx()
                     drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color(0xFF212121), Color(0xFF181818), Color(0xFF141414))
-                        ),
+                        brush = Brush.verticalGradient(colors = plateColors),
                         topLeft = Offset(platePad, platePad),
                         size = Size(size.width - platePad * 2, size.height - platePad * 2),
                         cornerRadius = innerR
@@ -1241,6 +1591,8 @@ private fun AllSongsTrackCard(
     hapticsEnabled: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
     LibraryFramedRowCard(
         isHighlighted = isCurrentTrack,
         hapticsEnabled = hapticsEnabled,
@@ -1268,7 +1620,7 @@ private fun AllSongsTrackCard(
                 Text(
                     text = track.title,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Normal,
                         letterSpacing = 0.8.sp
@@ -1280,7 +1632,7 @@ private fun AllSongsTrackCard(
                 Text(
                     text = track.artist,
                     style = TabularMonospaceStyle.copy(
-                        color = WarmHardwareAmber,
+                        color = amberText,
                         fontSize = 11.sp,
                         letterSpacing = 0.6.sp
                     ),
@@ -1298,7 +1650,7 @@ private fun AllSongsTrackCard(
                 Text(
                     text = formatDurationMmSs(track.durationMs),
                     style = TabularMonospaceStyle.copy(
-                        color = WarmHardwareAmber,
+                        color = amberText,
                         fontSize = 11.5.sp
                     )
                 )
@@ -1306,7 +1658,7 @@ private fun AllSongsTrackCard(
                 Text(
                     text = track.shortFormatLabel,
                     style = TabularMonospaceStyle.copy(
-                        color = WarmHardwareAmber,
+                        color = amberText,
                         fontSize = 11.sp
                     )
                 )
@@ -1335,6 +1687,8 @@ private fun ArtistGroupCard(
     onCardClick: () -> Unit,
     onQuickPlayClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
     val firstTrack = group.tracks.firstOrNull()
     val albumWord = if (group.albumCount == 1) "ALBUM" else "ALBUMS"
     val songWord = if (group.songCount == 1) "SONG" else "SONGS"
@@ -1366,7 +1720,7 @@ private fun ArtistGroupCard(
                 Text(
                     text = group.artistName,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 15.sp,
                         letterSpacing = 0.9.sp
                     ),
@@ -1377,7 +1731,7 @@ private fun ArtistGroupCard(
                 Text(
                     text = "${group.albumCount} $albumWord • ${group.songCount} $songWord",
                     style = TabularMonospaceStyle.copy(
-                        color = WarmHardwareAmber,
+                        color = amberText,
                         fontSize = 11.sp,
                         letterSpacing = 0.6.sp
                     ),
@@ -1409,6 +1763,8 @@ private fun AlbumGroupCard(
     onCardClick: () -> Unit,
     onQuickPlayClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
     val firstTrack = group.tracks.firstOrNull()
     val songWord = if (group.songCount == 1) "SONG" else "SONGS"
 
@@ -1439,7 +1795,7 @@ private fun AlbumGroupCard(
                 Text(
                     text = group.albumName,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 15.sp,
                         letterSpacing = 0.9.sp
                     ),
@@ -1450,7 +1806,7 @@ private fun AlbumGroupCard(
                 Text(
                     text = "${group.artistName} • ${group.songCount} $songWord",
                     style = TabularMonospaceStyle.copy(
-                        color = WarmHardwareAmber,
+                        color = amberText,
                         fontSize = 11.sp,
                         letterSpacing = 0.6.sp
                     ),
@@ -1478,6 +1834,7 @@ private fun AlphabetSectionBadge(
     letter: Char,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     Box(
         modifier = modifier
             .width(64.dp)
@@ -1486,14 +1843,18 @@ private fun AlphabetSectionBadge(
             .drawBehind {
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF424242), Color(0xFF1E1E1E))
+                        colors = if (colors.isLight) {
+                            listOf(Color(0xFFF5F2EC), Color(0xFFB5AFA5))
+                        } else {
+                            listOf(Color(0xFF424242), Color(0xFF1E1E1E))
+                        }
                     ),
                     size = size,
                     cornerRadius = CornerRadius(7.dp.toPx())
                 )
                 val pad = 2.dp.toPx()
                 drawRoundRect(
-                    color = Color(0xFF161616),
+                    color = if (colors.isLight) colors.panelFlat else Color(0xFF161616),
                     topLeft = Offset(pad, pad),
                     size = Size(size.width - pad * 2, size.height - pad * 2),
                     cornerRadius = CornerRadius(5.5.dp.toPx())
@@ -1511,12 +1872,12 @@ private fun AlphabetSectionBadge(
                 modifier = Modifier
                     .width(3.5.dp)
                     .height(12.dp)
-                    .background(LedActiveOrange, RoundedCornerShape(1.5.dp))
+                    .background(colors.accentLed, RoundedCornerShape(1.5.dp))
             )
             Text(
                 text = "[$letter]",
                 style = TabularMonospaceStyle.copy(
-                    color = TextOffWhite,
+                    color = colors.textPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.8.sp
@@ -1533,6 +1894,8 @@ private fun TitleScreenTrackCard(
     hapticsEnabled: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
     val formatLower = if (track.isLossless) "FLAC" else "${track.bitrateKbps}k"
 
     LibraryFramedRowCard(
@@ -1562,7 +1925,7 @@ private fun TitleScreenTrackCard(
                 Text(
                     text = track.title,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 14.5.sp,
                         letterSpacing = 0.8.sp
                     ),
@@ -1578,7 +1941,7 @@ private fun TitleScreenTrackCard(
                     Text(
                         text = track.artist,
                         style = TabularMonospaceStyle.copy(
-                            color = WarmHardwareAmber,
+                            color = amberText,
                             fontSize = 11.sp,
                             letterSpacing = 0.5.sp
                         ),
@@ -1590,7 +1953,7 @@ private fun TitleScreenTrackCard(
                     Text(
                         text = "${formatDurationMmSs(track.durationMs)} | $formatLower",
                         style = TabularMonospaceStyle.copy(
-                            color = WarmHardwareAmber,
+                            color = amberText,
                             fontSize = 11.sp
                         ),
                         maxLines = 1
@@ -1622,6 +1985,8 @@ private fun GenreGroupCard(
     onCardClick: () -> Unit,
     onQuickPlayClick: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
     val albumWord = if (group.albumCount == 1) "ALBUM" else "ALBUMS"
     val songWord = if (group.songCount == 1) "SONG" else "SONGS"
 
@@ -1648,7 +2013,7 @@ private fun GenreGroupCard(
                 Text(
                     text = group.genreName,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 15.5.sp,
                         letterSpacing = 1.sp
                     ),
@@ -1659,7 +2024,7 @@ private fun GenreGroupCard(
                 Text(
                     text = "${group.albumCount} $albumWord • ${group.songCount} $songWord",
                     style = TabularMonospaceStyle.copy(
-                        color = WarmHardwareAmber,
+                        color = amberText,
                         fontSize = 11.sp,
                         letterSpacing = 0.6.sp
                     ),
@@ -1690,6 +2055,7 @@ private fun CompactRowActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     Canvas(
         modifier = modifier
             .size(28.dp)
@@ -1698,28 +2064,38 @@ private fun CompactRowActionButton(
     ) {
         val r = CornerRadius(6.dp.toPx())
         drawRoundRect(
-            color = Color(0xFF0A0A0A),
+            color = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF0A0A0A),
             size = size,
             cornerRadius = r
         )
         val pad = 1.5.dp.toPx()
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF3E3E3E), Color(0xFF222222))
+                colors = if (colors.isLight) {
+                    listOf(colors.capTop, colors.capBottom)
+                } else {
+                    listOf(Color(0xFF3E3E3E), Color(0xFF222222))
+                }
             ),
             topLeft = Offset(pad, pad),
             size = Size(size.width - pad * 2, size.height - pad * 2),
             cornerRadius = CornerRadius(5.dp.toPx())
         )
         drawRoundRect(
-            color = if (isActive) LedActiveOrange.copy(alpha = 0.65f) else Color(0xFF4A4A4A),
+            color = if (isActive) {
+                colors.accentLed.copy(alpha = 0.8f)
+            } else if (colors.isLight) {
+                Color(0xFF9C968C)
+            } else {
+                Color(0xFF4A4A4A)
+            },
             topLeft = Offset(pad, pad),
             size = Size(size.width - pad * 2, size.height - pad * 2),
             cornerRadius = CornerRadius(5.dp.toPx()),
             style = Stroke(width = 0.9.dp.toPx())
         )
 
-        val iconColor = if (isActive) LedActiveOrange else WarmHardwareAmber
+        val iconColor = if (isActive) colors.accentLed else if (colors.isLight) colors.accentText else WarmHardwareAmber
         val cx = size.width / 2f
         val cy = size.height / 2f
 
@@ -1752,16 +2128,19 @@ private fun AlphabeticalQuickScrollRail(
     onLetterSelected: (Char) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val alphabet = remember { ('A'..'Z').toList() + '#' }
     var lastSelectedLetter by remember { mutableStateOf<Char?>(null) }
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
 
     Box(
         modifier = modifier
             .testTag("az_quick_scroll_rail")
             .pointerInput(alphabet, hapticsEnabled) {
                 detectTapGestures { offset ->
-                    val idx = ((offset.y / size.height.toFloat()) * alphabet.size)
+                    val safeHeight = size.height.toFloat().coerceAtLeast(1f)
+                    val idx = ((offset.y / safeHeight) * alphabet.size)
                         .toInt()
                         .coerceIn(0, alphabet.lastIndex)
                     val letter = alphabet[idx]
@@ -1775,7 +2154,8 @@ private fun AlphabeticalQuickScrollRail(
             .pointerInput(alphabet, hapticsEnabled) {
                 detectVerticalDragGestures { change, _ ->
                     change.consume()
-                    val idx = ((change.position.y / size.height.toFloat()) * alphabet.size)
+                    val safeHeight = size.height.toFloat().coerceAtLeast(1f)
+                    val idx = ((change.position.y / safeHeight) * alphabet.size)
                         .toInt()
                         .coerceIn(0, alphabet.lastIndex)
                     val letter = alphabet[idx]
@@ -1789,16 +2169,20 @@ private fun AlphabeticalQuickScrollRail(
                 }
             }
             .drawBehind {
-                // Recessed metallic capsule background along top portion
+                // Recessed metallic capsule background along rail
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF3E3E3E), Color(0xFF181818), Color(0xFF101010))
+                        colors = if (colors.isLight) {
+                            listOf(Color(0xFFC8C3B9), Color(0xFFD6D2CA), Color(0xFFC2BDB3))
+                        } else {
+                            listOf(Color(0xFF3E3E3E), Color(0xFF181818), Color(0xFF101010))
+                        }
                     ),
                     size = size,
                     cornerRadius = CornerRadius(size.width / 2f, size.width / 2f)
                 )
                 drawRoundRect(
-                    color = Color(0xFF484848),
+                    color = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF484848),
                     size = size,
                     cornerRadius = CornerRadius(size.width / 2f, size.width / 2f),
                     style = Stroke(width = 0.8.dp.toPx())
@@ -1819,9 +2203,9 @@ private fun AlphabeticalQuickScrollRail(
                     text = letter.toString(),
                     style = TabularMonospaceStyle.copy(
                         color = when {
-                            isCurrent -> LedActiveOrange
-                            isPresent -> WarmHardwareAmber
-                            else -> WarmHardwareAmber.copy(alpha = 0.45f)
+                            isCurrent -> colors.accentLed
+                            isPresent -> amberText
+                            else -> if (colors.isLight) colors.textSecondary.copy(alpha = 0.55f) else WarmHardwareAmber.copy(alpha = 0.45f)
                         },
                         fontSize = 8.5.sp,
                         lineHeight = 9.sp,
@@ -1842,18 +2226,19 @@ private fun LibraryMetallicScrollIndicator(
     totalItems: Int,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val firstVisible by remember { derivedStateOf { listState.firstVisibleItemIndex } }
 
     Canvas(modifier = modifier) {
         val r = CornerRadius(size.width / 2f, size.width / 2f)
-        // Dark vertical track groove
+        // Vertical track groove
         drawRoundRect(
-            color = Color(0xFF121212),
+            color = colors.scrollTrack,
             size = size,
             cornerRadius = r
         )
         drawRoundRect(
-            color = Color(0xFF2C2C2C),
+            color = if (colors.isLight) colors.wellBorder else Color(0xFF2C2C2C),
             size = size,
             cornerRadius = r,
             style = Stroke(width = 0.8.dp.toPx())
@@ -1871,7 +2256,63 @@ private fun LibraryMetallicScrollIndicator(
 
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF626262), Color(0xFF9E9E9E), Color(0xFF424242)),
+                colors = if (colors.isLight) {
+                    listOf(Color(0xFF8F8A80), Color(0xFFB5B0A6), Color(0xFF757169))
+                } else {
+                    listOf(Color(0xFF626262), Color(0xFF9E9E9E), Color(0xFF424242))
+                },
+                startY = thumbY,
+                endY = thumbY + thumbH
+            ),
+            topLeft = Offset(0.5.dp.toPx(), thumbY),
+            size = Size(size.width - 1.dp.toPx(), thumbH),
+            cornerRadius = r
+        )
+    }
+}
+
+/**
+ * Metallic vertical scrollbar track & brushed-metal thumb indicator for 2-column landscape LazyVerticalGrids.
+ */
+@Composable
+private fun LibraryMetallicGridScrollIndicator(
+    gridState: LazyGridState,
+    totalItems: Int,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalVinylColors.current
+    val firstVisible by remember { derivedStateOf { gridState.firstVisibleItemIndex } }
+
+    Canvas(modifier = modifier) {
+        val r = CornerRadius(size.width / 2f, size.width / 2f)
+        drawRoundRect(
+            color = colors.scrollTrack,
+            size = size,
+            cornerRadius = r
+        )
+        drawRoundRect(
+            color = if (colors.isLight) colors.wellBorder else Color(0xFF2C2C2C),
+            size = size,
+            cornerRadius = r,
+            style = Stroke(width = 0.8.dp.toPx())
+        )
+
+        val thumbH = (size.height * 0.24f).coerceIn(36.dp.toPx(), 96.dp.toPx())
+        val maxTravel = (size.height - thumbH).coerceAtLeast(1f)
+        val fraction = if (totalItems > 2) {
+            (firstVisible.toFloat() / (totalItems - 2).coerceAtLeast(1)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val thumbY = fraction * maxTravel
+
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = if (colors.isLight) {
+                    listOf(Color(0xFF8F8A80), Color(0xFFB5B0A6), Color(0xFF757169))
+                } else {
+                    listOf(Color(0xFF626262), Color(0xFF9E9E9E), Color(0xFF424242))
+                },
                 startY = thumbY,
                 endY = thumbY + thumbH
             ),
@@ -1899,29 +2340,35 @@ private fun MechanicalMiniPlayerBar(
     onNextClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
+    val amberText = if (colors.isLight) LightHardwareAmber else WarmHardwareAmber
     val haptic = LocalHapticFeedback.current
 
     Box(
         modifier = modifier
             .height(64.dp)
-            .shadow(elevation = 10.dp, shape = RoundedCornerShape(8.dp))
+            .shadow(elevation = if (colors.isLight) 4.dp else 10.dp, shape = RoundedCornerShape(8.dp), ambientColor = colors.panelDropShadow, spotColor = colors.panelDropShadow)
             .clip(RoundedCornerShape(8.dp))
             .drawBehind {
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF212121), Color(0xFF171717), Color(0xFF121212))
+                        colors = if (colors.isLight) {
+                            listOf(colors.panelTop, colors.panelMid, colors.panelBottom)
+                        } else {
+                            listOf(Color(0xFF212121), Color(0xFF171717), Color(0xFF121212))
+                        }
                     ),
                     size = size,
                     cornerRadius = CornerRadius(8.dp.toPx())
                 )
                 drawLine(
-                    color = Color(0xFF343434),
+                    color = if (colors.isLight) colors.panelTopHighlight else Color(0xFF343434),
                     start = Offset(0f, 0.5.dp.toPx()),
                     end = Offset(size.width, 0.5.dp.toPx()),
                     strokeWidth = 1.dp.toPx()
                 )
                 drawLine(
-                    color = Color(0xFF080808),
+                    color = if (colors.isLight) colors.panelBorder else Color(0xFF080808),
                     start = Offset(0f, size.height - 0.5.dp.toPx()),
                     end = Offset(size.width, size.height - 0.5.dp.toPx()),
                     strokeWidth = 1.5.dp.toPx()
@@ -1965,7 +2412,7 @@ private fun MechanicalMiniPlayerBar(
                     Text(
                         text = "NOW PLAYING",
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Normal,
                             letterSpacing = 0.8.sp
@@ -1981,7 +2428,7 @@ private fun MechanicalMiniPlayerBar(
                     Text(
                         text = artistTitle,
                         style = TabularMonospaceStyle.copy(
-                            color = WarmHardwareAmber,
+                            color = amberText,
                             fontSize = 11.sp,
                             letterSpacing = 0.5.sp
                         ),
@@ -2036,6 +2483,7 @@ private fun MiniPlayerTransportKey(
     onClick: () -> Unit,
     testTagName: String
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
@@ -2051,21 +2499,25 @@ private fun MiniPlayerTransportKey(
     ) {
         val r = CornerRadius(6.dp.toPx())
         drawRoundRect(
-            color = Color(0xFF0A0A0A),
+            color = if (colors.isLight) Color(0xFFA8A298) else Color(0xFF0A0A0A),
             size = size,
             cornerRadius = r
         )
         val pad = 1.5.dp.toPx()
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF3E3E3E), Color(0xFF222222), Color(0xFF181818))
+                colors = if (colors.isLight) {
+                    listOf(colors.capTop, colors.capMid, colors.capBottom)
+                } else {
+                    listOf(Color(0xFF3E3E3E), Color(0xFF222222), Color(0xFF181818))
+                }
             ),
             topLeft = Offset(pad, pad),
             size = Size(size.width - pad * 2, size.height - pad * 2),
             cornerRadius = CornerRadius(4.8.dp.toPx())
         )
         drawRoundRect(
-            color = Color(0xFF4D4D4D),
+            color = if (colors.isLight) Color(0xFF9C968C) else Color(0xFF4D4D4D),
             topLeft = Offset(pad, pad),
             size = Size(size.width - pad * 2, size.height - pad * 2),
             cornerRadius = CornerRadius(4.8.dp.toPx()),
@@ -2075,7 +2527,7 @@ private fun MiniPlayerTransportKey(
         val cx = size.width / 2f
         val cy = size.height / 2f
         val iconH = 8.5.dp.toPx()
-        val tint = WarmHardwareAmber
+        val tint = if (colors.isLight) colors.accentText else WarmHardwareAmber
 
         when (iconType) {
             MiniTransportIconType.PREV -> {
@@ -2156,6 +2608,7 @@ fun LibraryThumbnailCanvas(
     seedId: Long,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val lazyThumbnail by rememberLazyAlbumArt(
         song = song,
         maxDimensionPx = AlbumArtCacheManager.LIST_THUMBNAIL_MAX_PX,
@@ -2166,7 +2619,7 @@ fun LibraryThumbnailCanvas(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(4.dp))
-            .border(0.8.dp, Color(0xFF3A3A3A), RoundedCornerShape(4.dp))
+            .border(0.8.dp, if (colors.isLight) colors.panelBorder else Color(0xFF3A3A3A), RoundedCornerShape(4.dp))
     ) {
         val loadedThumb = lazyThumbnail
         if (loadedThumb != null) {

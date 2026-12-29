@@ -2,9 +2,11 @@ package com.example.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import com.example.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,8 +30,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +53,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -82,10 +89,13 @@ import com.example.ui.components.TonearmOverlay
 import com.example.ui.components.TrackMenuOption
 import com.example.ui.components.TrackOptionsPopupDialog
 import com.example.ui.components.VerticalThreeDotsHardwareIcon
+import com.example.ui.components.CornerRivet
 import com.example.ui.components.VinylAlbumCenterpiece
 import com.example.ui.components.carbonWeaveBackground
+import com.example.ui.components.hardwarePanelBackground
 import com.example.ui.theme.BraunLightTextPrimary
 import com.example.ui.theme.BraunLightTextSecondary
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.TabularMonospaceStyle
 import com.example.ui.theme.TelemetryOrange
 import com.example.ui.theme.TextMutedGray
@@ -198,6 +208,12 @@ fun TurntablePlayerScreen(
     genreListState: LazyListState = rememberLazyListState(),
     playlistsListState: LazyListState = rememberLazyListState(),
     drillDownListState: LazyListState = rememberLazyListState(),
+    allSongsGridState: LazyGridState = rememberLazyGridState(),
+    artistGridState: LazyGridState = rememberLazyGridState(),
+    albumGridState: LazyGridState = rememberLazyGridState(),
+    titleGridState: LazyGridState = rememberLazyGridState(),
+    genreGridState: LazyGridState = rememberLazyGridState(),
+    drillDownGridState: LazyGridState = rememberLazyGridState(),
     modifier: Modifier = Modifier
 ) {
     // Full-screen Hardware Settings Screen when gear button is pressed
@@ -289,6 +305,12 @@ fun TurntablePlayerScreen(
             titleListState = titleListState,
             genreListState = genreListState,
             drillDownListState = drillDownListState,
+            allSongsGridState = allSongsGridState,
+            artistGridState = artistGridState,
+            albumGridState = albumGridState,
+            titleGridState = titleGridState,
+            genreGridState = genreGridState,
+            drillDownGridState = drillDownGridState,
             onSetDrillDown = onSetDrillDown,
             onCloseBrowser = { onToggleBrowseCategory(BrowseCategory.NONE) },
             onSwitchCategory = { targetCategory ->
@@ -328,6 +350,8 @@ fun TurntablePlayerScreen(
     // Interactive downward drag state read strictly inside graphicsLayer to avoid any child recomposition
     val dragOffsetY = remember { Animatable(0f) }
     var isCompletingSwipeExit by remember { mutableStateOf(false) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val colors = LocalVinylColors.current
 
     Box(
         modifier = modifier
@@ -414,110 +438,142 @@ fun TurntablePlayerScreen(
             .testTag("turntable_main_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
-        // Main hardware faceplate container (strictly inside screen bounds, responsive up to 520.dp)
-        // Single GPU-accelerated graphicsLayer applies damped downward translation + proportional fade
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 520.dp)
-                .padding(horizontal = 14.dp, vertical = 6.dp)
-                .graphicsLayer {
-                    val fadeDistancePx = 220.dp.toPx().coerceAtLeast(1f)
-                    val offset = dragOffsetY.value
-                    translationY = offset * 0.45f
-                    val rawAlpha = 1f - (offset / fadeDistancePx)
-                    alpha = if (isCompletingSwipeExit) {
-                        rawAlpha.coerceIn(0f, 1f)
-                    } else {
-                        rawAlpha.coerceIn(0.15f, 1f)
+        if (isLandscape) {
+            LandscapeMainPlayerLayout(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                colors = colors,
+                onToggleSettings = { onToggleSettings(true) },
+                onCategoryClick = onToggleBrowseCategory,
+                onOpenPlaylists = onOpenMyPlaylists,
+                onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                onPollPositionMs = onPollPositionMs,
+                onSeekFraction = onSeekFraction,
+                onPrevClick = onSkipPrevious,
+                onPlayPauseClick = onTogglePlayPause,
+                onNextClick = onSkipNext,
+                onRepeatClick = { onToggleRepeatDialog(true) },
+                onEqClick = { onToggleEq(true) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val fadeDistancePx = 220.dp.toPx().coerceAtLeast(1f)
+                        val offset = dragOffsetY.value
+                        translationY = offset * 0.45f
+                        val rawAlpha = 1f - (offset / fadeDistancePx)
+                        alpha = if (isCompletingSwipeExit) {
+                            rawAlpha.coerceIn(0f, 1f)
+                        } else {
+                            rawAlpha.coerceIn(0.15f, 1f)
+                        }
                     }
-                }
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+            )
+        } else {
+            // Main hardware faceplate container (strictly inside screen bounds, responsive up to 520.dp)
+            // Single GPU-accelerated graphicsLayer applies damped downward translation + proportional fade
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 520.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .graphicsLayer {
+                        val fadeDistancePx = 220.dp.toPx().coerceAtLeast(1f)
+                        val offset = dragOffsetY.value
+                        translationY = offset * 0.45f
+                        val rawAlpha = 1f - (offset / fadeDistancePx)
+                        alpha = if (isCompletingSwipeExit) {
+                            rawAlpha.coerceIn(0f, 1f)
+                        } else {
+                            rawAlpha.coerceIn(0.15f, 1f)
+                        }
+                    }
             ) {
-                // 1. TOP NAVIGATION BAR (6 compact mechanical buttons on left + space for tonearm pivot on right)
-                TopMechanicalNavigationBar(
-                    activeCategory = uiState.activeBrowseCategory,
-                    isSettingsActive = uiState.isSettingsVisible,
-                    highContrastLed = uiState.highContrastLeds,
-                    hapticsEnabled = uiState.hapticFeedbackEnabled,
-                    onSettingsClick = { onToggleSettings(true) },
-                    onCategoryClick = onToggleBrowseCategory,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 68.dp) // Leave room on top-right for tonearm gimbal pivot
-                )
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // 1. TOP NAVIGATION BAR (6 compact mechanical buttons on left + space for tonearm pivot on right)
+                    TopMechanicalNavigationBar(
+                        activeCategory = uiState.activeBrowseCategory,
+                        isSettingsActive = uiState.isSettingsVisible,
+                        highContrastLed = uiState.highContrastLeds,
+                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                        onSettingsClick = { onToggleSettings(true) },
+                        onCategoryClick = onToggleBrowseCategory,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 68.dp) // Leave room on top-right for tonearm gimbal pivot
+                    )
 
-                // 2. CENTERPIECE (Album Art on left-center + Peeking Spinning Vinyl on right)
-                VinylAlbumCenterpiece(
-                    track = currentTrack,
+                    // 2. CENTERPIECE (Album Art on left-center + Peeking Spinning Vinyl on right)
+                    VinylAlbumCenterpiece(
+                        track = currentTrack,
+                        isPlaying = uiState.isPlaying,
+                        vinylSpeedRpm = uiState.vinylSpeedRpm,
+                        powerSavingEnabled = uiState.powerSavingEnabled,
+                        showAlbumArtOnVinyl = uiState.showAlbumArtOnVinyl,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // 3. TRACK METADATA (Left Compact Playlist Icon Button + Centered Artist/Title/Album + Right Vertical 3-Dot Button)
+                    TrackMetadataReadout(
+                        artist = currentTrack?.artist ?: "THE CLASH",
+                        title = currentTrack?.title ?: "LONDON CALLING",
+                        album = currentTrack?.album ?: "LONDON CALLING (REMASTERED)",
+                        isLightTheme = uiState.isLightTheme,
+                        isPlaylistsActive = uiState.activeBrowseCategory == BrowseCategory.MY_PLAYLISTS,
+                        isTrackOptionsOpen = uiState.isTrackOptionsDialogVisible || uiState.isAddToPlaylistDialogVisible,
+                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                        onOpenPlaylists = onOpenMyPlaylists,
+                        onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // 4. ISOLATED 1Hz SEEK BAR SECTION + TIMERS (01:45 / 03:20)
+                    SeekBarSection(
+                        trackId = currentTrack?.id ?: 0L,
+                        isPlaying = uiState.isPlaying,
+                        durationMs = uiState.durationMs,
+                        initialPositionMs = uiState.currentPositionMs,
+                        seekGeneration = uiState.seekGeneration,
+                        onPollPositionMs = onPollPositionMs,
+                        onSeekFraction = onSeekFraction,
+                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // 5. PRIMARY TRANSPORT CONTROLS (Single Horizontal Row of 5 Mechanical Buttons)
+                    PrimaryTransportControlsBar(
+                        isPlaying = uiState.isPlaying,
+                        repeatOption = uiState.repeatOption,
+                        isRepeatDialogOpen = uiState.isRepeatDialogVisible,
+                        isEqActive = uiState.isEqEnabled || uiState.isEqVisible,
+                        isLightTheme = uiState.isLightTheme,
+                        highContrastLed = uiState.highContrastLeds,
+                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                        onPrevClick = onSkipPrevious,
+                        onPlayPauseClick = onTogglePlayPause,
+                        onNextClick = onSkipNext,
+                        onRepeatClick = { onToggleRepeatDialog(true) },
+                        onEqClick = { onToggleEq(true) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // 6. BOTTOM TECHNICAL TELEMETRY FOOTER (Sample Rate left, Bitrate right)
+                    TechnicalTelemetryFooter(
+                        sampleRateText = currentTrack?.formattedSampleRate ?: "44100Hz",
+                        bitrateText = currentTrack?.formattedBitrate ?: "320kbps",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // TOP-RIGHT TONEARM PIVOT & SLENDER ARM OVERLAY
+                TonearmOverlay(
                     isPlaying = uiState.isPlaying,
-                    vinylSpeedRpm = uiState.vinylSpeedRpm,
-                    powerSavingEnabled = uiState.powerSavingEnabled,
-                    showAlbumArtOnVinyl = uiState.showAlbumArtOnVinyl,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // 3. TRACK METADATA (Left Compact Playlist Icon Button + Centered Artist/Title/Album + Right Vertical 3-Dot Button)
-                TrackMetadataReadout(
-                    artist = currentTrack?.artist ?: "THE CLASH",
-                    title = currentTrack?.title ?: "LONDON CALLING",
-                    album = currentTrack?.album ?: "LONDON CALLING (REMASTERED)",
-                    isLightTheme = uiState.isLightTheme,
-                    isPlaylistsActive = uiState.activeBrowseCategory == BrowseCategory.MY_PLAYLISTS,
-                    isTrackOptionsOpen = uiState.isTrackOptionsDialogVisible || uiState.isAddToPlaylistDialogVisible,
-                    hapticsEnabled = uiState.hapticFeedbackEnabled,
-                    onOpenPlaylists = onOpenMyPlaylists,
-                    onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // 4. ISOLATED 1Hz SEEK BAR SECTION + TIMERS (01:45 / 03:20)
-                SeekBarSection(
-                    trackId = currentTrack?.id ?: 0L,
-                    isPlaying = uiState.isPlaying,
-                    durationMs = uiState.durationMs,
-                    initialPositionMs = uiState.currentPositionMs,
-                    seekGeneration = uiState.seekGeneration,
-                    onPollPositionMs = onPollPositionMs,
-                    onSeekFraction = onSeekFraction,
-                    hapticsEnabled = uiState.hapticFeedbackEnabled,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // 5. PRIMARY TRANSPORT CONTROLS (Single Horizontal Row of 5 Mechanical Buttons)
-                PrimaryTransportControlsBar(
-                    isPlaying = uiState.isPlaying,
-                    repeatOption = uiState.repeatOption,
-                    isRepeatDialogOpen = uiState.isRepeatDialogVisible,
-                    isEqActive = uiState.isEqEnabled || uiState.isEqVisible,
-                    isLightTheme = uiState.isLightTheme,
-                    highContrastLed = uiState.highContrastLeds,
-                    hapticsEnabled = uiState.hapticFeedbackEnabled,
-                    onPrevClick = onSkipPrevious,
-                    onPlayPauseClick = onTogglePlayPause,
-                    onNextClick = onSkipNext,
-                    onRepeatClick = { onToggleRepeatDialog(true) },
-                    onEqClick = { onToggleEq(true) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // 6. BOTTOM TECHNICAL TELEMETRY FOOTER (Sample Rate left, Bitrate right)
-                TechnicalTelemetryFooter(
-                    sampleRateText = currentTrack?.formattedSampleRate ?: "44100Hz",
-                    bitrateText = currentTrack?.formattedBitrate ?: "320kbps",
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.align(Alignment.TopEnd)
                 )
             }
-
-            // TOP-RIGHT TONEARM PIVOT & SLENDER ARM OVERLAY
-            TonearmOverlay(
-                isPlaying = uiState.isPlaying,
-                modifier = Modifier.align(Alignment.TopEnd)
-            )
         }
 
         // OVERLAY DIALOGS & PANELS
@@ -637,6 +693,7 @@ private fun TopMechanicalNavigationBar(
     onCategoryClick: (BrowseCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     Row(
         modifier = modifier.testTag("top_navigation_bar"),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -656,7 +713,11 @@ private fun TopMechanicalNavigationBar(
             contentDescriptionText = "Settings"
         ) {
             GearHardwareIcon(
-                tint = if (isSettingsActive) TextOffWhite else Color(0xFF9E9E9E)
+                tint = when {
+                    isSettingsActive -> colors.textPrimary
+                    colors.isLight -> colors.textSecondary
+                    else -> Color(0xFF9E9E9E)
+                }
             )
         }
 
@@ -685,7 +746,11 @@ private fun TopMechanicalNavigationBar(
                 Text(
                     text = category.label,
                     style = TabularMonospaceStyle.copy(
-                        color = if (isSelected) TextOffWhite else Color(0xFFB5B5B5),
+                        color = when {
+                            isSelected -> colors.textPrimary
+                            colors.isLight -> colors.textSecondary
+                            else -> Color(0xFFB5B5B5)
+                        },
                         fontSize = if (category == BrowseCategory.ALL_SONGS) 8.5.sp else 9.2.sp,
                         lineHeight = 9.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -720,6 +785,7 @@ private fun TrackMetadataReadout(
     onOpenTrackOptions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val primaryTextColor = if (isLightTheme) BraunLightTextPrimary else TextOffWhite
     val secondaryTextColor = if (isLightTheme) BraunLightTextSecondary else TextMutedGray
 
@@ -743,8 +809,8 @@ private fun TrackMetadataReadout(
         ) {
             PlaylistHardwareIcon(
                 tint = when {
-                    isPlaylistsActive -> TelemetryOrange
-                    isLightTheme -> TextOffWhite
+                    isPlaylistsActive -> colors.accentText
+                    isLightTheme -> colors.textPrimary
                     else -> Color(0xFFD2D2D2)
                 },
                 ledActive = true
@@ -816,8 +882,8 @@ private fun TrackMetadataReadout(
         ) {
             VerticalThreeDotsHardwareIcon(
                 tint = when {
-                    isTrackOptionsOpen -> TelemetryOrange
-                    isLightTheme -> TextOffWhite
+                    isTrackOptionsOpen -> colors.accentText
+                    isLightTheme -> colors.textPrimary
                     else -> Color(0xFFD2D2D2)
                 }
             )
@@ -1015,6 +1081,7 @@ private fun TechnicalTelemetryFooter(
     bitrateText: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     Row(
         modifier = modifier
             .padding(horizontal = 2.dp, vertical = 2.dp)
@@ -1025,7 +1092,7 @@ private fun TechnicalTelemetryFooter(
         Text(
             text = sampleRateText,
             style = TabularMonospaceStyle.copy(
-                color = TelemetryOrange,
+                color = if (colors.isLight) colors.accentText else TelemetryOrange,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
                 letterSpacing = 0.5.sp
@@ -1035,7 +1102,7 @@ private fun TechnicalTelemetryFooter(
         Text(
             text = bitrateText,
             style = TabularMonospaceStyle.copy(
-                color = TelemetryOrange,
+                color = if (colors.isLight) colors.accentText else TelemetryOrange,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
                 letterSpacing = 0.5.sp
@@ -1059,5 +1126,349 @@ private fun shareTrackViaAndroidSheet(context: android.content.Context, track: A
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
+    }
+}
+
+/**
+ * Responsive Two-Pane Landscape Main Player Layout matching the vintage Hi-Fi mockup:
+ * - Compact full-width riveted top bar (Settings gear left, centered category tabs with LEDs)
+ * - Left Pane (~45% width): Square album cover partially overlapping spinning vinyl disc + tonearm pivot upper-right
+ * - Right Pane (~55% width): Metadata flanked by Playlist & ⋮ buttons, segmented seek bar, riveted transport tray
+ * - Pinned bottom riveted telemetry footer (Sample Rate | BUILD | Bitrate)
+ */
+@Composable
+private fun LandscapeMainPlayerLayout(
+    uiState: PlayerUiState,
+    currentTrack: AudioTrack?,
+    colors: com.example.ui.theme.VinylColorPalette,
+    onToggleSettings: () -> Unit,
+    onCategoryClick: (BrowseCategory) -> Unit,
+    onOpenPlaylists: () -> Unit,
+    onOpenTrackOptions: () -> Unit,
+    onPollPositionMs: () -> Long,
+    onSeekFraction: (Float) -> Unit,
+    onPrevClick: () -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onRepeatClick: () -> Unit,
+    onEqClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("turntable_landscape_layout")
+    ) {
+        // 1. Compact full-width riveted metallic top bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .hardwarePanelBackground(colors = colors, cornerRadius = 0.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .testTag("top_navigation_bar")
+        ) {
+            CornerRivet(modifier = Modifier.align(Alignment.TopStart))
+            CornerRivet(modifier = Modifier.align(Alignment.TopEnd))
+            CornerRivet(modifier = Modifier.align(Alignment.BottomStart))
+            CornerRivet(modifier = Modifier.align(Alignment.BottomEnd))
+
+            // Settings gear anchored left
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 14.dp)
+            ) {
+                MechanicalButton(
+                    onClick = onToggleSettings,
+                    isActive = uiState.isSettingsVisible,
+                    showTopLed = false,
+                    highContrastLed = uiState.highContrastLeds,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    cornerRadius = 6.dp,
+                    buttonHeight = 34.dp,
+                    modifier = Modifier.width(38.dp),
+                    testTagName = "nav_btn_settings",
+                    contentDescriptionText = "Settings"
+                ) {
+                    GearHardwareIcon(
+                        tint = if (colors.isLight) colors.textSecondary else Color(0xFFB5B5B5)
+                    )
+                }
+            }
+
+            // Centered category buttons
+            Row(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .widthIn(max = 390.dp)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                val categories = listOf(
+                    BrowseCategory.ALL_SONGS to "nav_btn_all_songs",
+                    BrowseCategory.ARTIST to "nav_btn_artist",
+                    BrowseCategory.ALBUM to "nav_btn_album",
+                    BrowseCategory.TITLE to "nav_btn_title",
+                    BrowseCategory.GENRE to "nav_btn_genre"
+                )
+                categories.forEach { (category, tag) ->
+                    val isSelected = uiState.activeBrowseCategory == category
+                    MechanicalButton(
+                        onClick = { onCategoryClick(category) },
+                        isActive = isSelected,
+                        showTopLed = true,
+                        highContrastLed = uiState.highContrastLeds,
+                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                        cornerRadius = 6.dp,
+                        buttonHeight = 30.dp,
+                        modifier = Modifier.weight(1f),
+                        testTagName = tag,
+                        contentDescriptionText = category.label.replace("\n", " ")
+                    ) {
+                        Text(
+                            text = category.label,
+                            style = TabularMonospaceStyle.copy(
+                                color = when {
+                                    isSelected -> colors.textPrimary
+                                    colors.isLight -> colors.textSecondary
+                                    else -> Color(0xFFB5B5B5)
+                                },
+                                fontSize = if (category == BrowseCategory.ALL_SONGS) 8.5.sp else 9.2.sp,
+                                lineHeight = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.2.sp
+                            ),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Two-Pane Body (Left ~45% Turntable | Vertical Seam | Right ~55% Metadata + Seek + Controls)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // LEFT PANE (~45% width): Album art overlapping spinning vinyl + tonearm pivot anchored upper-right
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(0.45f)
+                    .fillMaxHeight()
+                    .padding(end = 6.dp)
+            ) {
+                val tonearmHeight = (maxHeight * 0.88f).coerceIn(130.dp, 260.dp)
+                val tonearmWidth = (tonearmHeight * 0.36f).coerceIn(54.dp, 92.dp)
+
+                VinylAlbumCenterpiece(
+                    track = currentTrack,
+                    isPlaying = uiState.isPlaying,
+                    vinylSpeedRpm = uiState.vinylSpeedRpm,
+                    powerSavingEnabled = uiState.powerSavingEnabled,
+                    showAlbumArtOnVinyl = uiState.showAlbumArtOnVinyl,
+                    isLandscape = true,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                TonearmOverlay(
+                    isPlaying = uiState.isPlaying,
+                    heightDp = tonearmHeight,
+                    widthDp = tonearmWidth,
+                    modifier = Modifier.align(Alignment.TopEnd)
+                )
+            }
+
+            // Subtle vertical faceplate seam between Left & Right panes
+            Canvas(
+                modifier = Modifier
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .padding(vertical = 4.dp)
+            ) {
+                drawLine(
+                    color = if (colors.isLight) Color(0xFFB8B4AA) else Color(0xFF050505),
+                    start = Offset(0f, 0f),
+                    end = Offset(0f, size.height),
+                    strokeWidth = 1.dp.toPx()
+                )
+                drawLine(
+                    color = if (colors.isLight) Color(0xFFF4F2EC) else Color(0xFF282828),
+                    start = Offset(1.dp.toPx(), 0f),
+                    end = Offset(1.dp.toPx(), size.height),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+
+            // RIGHT PANE (~55% width): Metadata + Seek Bar + Riveted Transport Row
+            Column(
+                modifier = Modifier
+                    .weight(0.55f)
+                    .fillMaxHeight()
+                    .padding(start = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Track Metadata flanked by Playlist icon (left) and ⋮ menu (right)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    TrackMetadataReadout(
+                        artist = currentTrack?.artist ?: "THE CLASH",
+                        title = currentTrack?.title ?: "LONDON CALLING",
+                        album = currentTrack?.album ?: "LONDON CALLING (REMASTERED)",
+                        isLightTheme = uiState.isLightTheme,
+                        isPlaylistsActive = uiState.activeBrowseCategory == BrowseCategory.MY_PLAYLISTS,
+                        isTrackOptionsOpen = uiState.isTrackOptionsDialogVisible || uiState.isAddToPlaylistDialogVisible,
+                        hapticsEnabled = uiState.hapticFeedbackEnabled,
+                        onOpenPlaylists = onOpenPlaylists,
+                        onOpenTrackOptions = onOpenTrackOptions,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // Segmented Seek Bar with timestamps
+                SeekBarSection(
+                    trackId = currentTrack?.id ?: 0L,
+                    isPlaying = uiState.isPlaying,
+                    durationMs = uiState.durationMs,
+                    initialPositionMs = uiState.currentPositionMs,
+                    seekGeneration = uiState.seekGeneration,
+                    onPollPositionMs = onPollPositionMs,
+                    onSeekFraction = onSeekFraction,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Bottom Riveted Transport Controls Tray
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .hardwarePanelBackground(colors = colors, cornerRadius = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("primary_transport_controls")
+                ) {
+                    CornerRivet(modifier = Modifier.align(Alignment.TopStart))
+                    CornerRivet(modifier = Modifier.align(Alignment.TopEnd))
+                    CornerRivet(modifier = Modifier.align(Alignment.BottomStart))
+                    CornerRivet(modifier = Modifier.align(Alignment.BottomEnd))
+
+                    val isRepeatLedLit = uiState.repeatOption != RepeatOption.DONT_REPEAT || uiState.isRepeatDialogVisible
+                    val labelColor = if (uiState.isLightTheme) BraunLightTextPrimary else Color(0xFFB5B5B5)
+                    val isEqActive = uiState.isEqEnabled || uiState.isEqVisible
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TransportButtonWithLabel(
+                            label = "PREV",
+                            labelColor = labelColor,
+                            isActive = false,
+                            highContrastLed = uiState.highContrastLeds,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onClick = onPrevClick,
+                            testTagName = "transport_btn_prev",
+                            modifier = Modifier.weight(1f)
+                        ) { PrevTransportIcon() }
+
+                        TransportButtonWithLabel(
+                            label = "PLAY/PAUSE",
+                            labelColor = labelColor,
+                            isActive = uiState.isPlaying,
+                            highContrastLed = uiState.highContrastLeds,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onClick = onPlayPauseClick,
+                            testTagName = "transport_btn_play_pause",
+                            modifier = Modifier.weight(2.15f)
+                        ) { PlayPauseTransportIcon(isPlaying = uiState.isPlaying) }
+
+                        TransportButtonWithLabel(
+                            label = "NEXT",
+                            labelColor = labelColor,
+                            isActive = false,
+                            highContrastLed = uiState.highContrastLeds,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onClick = onNextClick,
+                            testTagName = "transport_btn_next",
+                            modifier = Modifier.weight(1f)
+                        ) { NextTransportIcon() }
+
+                        TransportButtonWithLabel(
+                            label = "REPEAT",
+                            labelColor = labelColor,
+                            isActive = isRepeatLedLit,
+                            highContrastLed = uiState.highContrastLeds,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onClick = onRepeatClick,
+                            testTagName = "transport_btn_repeat",
+                            modifier = Modifier.weight(1f)
+                        ) { RepeatTransportIcon(isActive = isRepeatLedLit) }
+
+                        TransportButtonWithLabel(
+                            label = "EQ",
+                            labelColor = labelColor,
+                            isActive = isEqActive,
+                            highContrastLed = uiState.highContrastLeds,
+                            hapticsEnabled = uiState.hapticFeedbackEnabled,
+                            onClick = onEqClick,
+                            testTagName = "transport_btn_eq",
+                            modifier = Modifier.weight(1f)
+                        ) { EqSlidersTransportIcon(isActive = isEqActive) }
+                    }
+                }
+            }
+        }
+
+        // 3. Pinned bottom riveted telemetry footer
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .hardwarePanelBackground(colors = colors, cornerRadius = 0.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .testTag("telemetry_footer"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = currentTrack?.formattedSampleRate ?: "44100Hz",
+                style = TabularMonospaceStyle.copy(
+                    color = if (colors.isLight) colors.accentText else TelemetryOrange,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.5.sp
+                ),
+                modifier = Modifier.testTag("telemetry_sample_rate")
+            )
+            Text(
+                text = "BUILD ${BuildConfig.VERSION_NAME.removeSuffix(".0")}",
+                style = TabularMonospaceStyle.copy(
+                    color = if (colors.isLight) colors.accentText else TelemetryOrange,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.5.sp
+                ),
+                modifier = Modifier.testTag("telemetry_build")
+            )
+            Text(
+                text = currentTrack?.formattedBitrate ?: "320kbps",
+                style = TabularMonospaceStyle.copy(
+                    color = if (colors.isLight) colors.accentText else TelemetryOrange,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.5.sp
+                ),
+                modifier = Modifier.testTag("telemetry_bitrate")
+            )
+        }
     }
 }

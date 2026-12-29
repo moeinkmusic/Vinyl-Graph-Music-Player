@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.view.View
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,16 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import android.view.View
-import androidx.core.view.HapticFeedbackConstantsCompat
-import androidx.core.view.ViewCompat
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -56,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,32 +65,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.HapticFeedbackConstantsCompat
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.example.ui.theme.AmoledBlack
-import com.example.ui.theme.BraunLightFaceplate
-import com.example.ui.theme.BraunLightWeaveA
-import com.example.ui.theme.BraunLightWeaveB
-import com.example.ui.theme.ButtonBorderColor
-import com.example.ui.theme.ButtonBottomGradient
-import com.example.ui.theme.ButtonInnerHighlight
-import com.example.ui.theme.ButtonOuterBezel
-import com.example.ui.theme.ButtonPressedBottom
-import com.example.ui.theme.ButtonPressedTop
-import com.example.ui.theme.ButtonTopGradient
-import com.example.ui.theme.CarbonWeaveDark
-import com.example.ui.theme.CarbonWeaveHighlight
-import com.example.ui.theme.CarbonWeaveLight
-import com.example.ui.theme.LedActiveOrange
-import com.example.ui.theme.LedInactiveDark
-import com.example.ui.theme.LedRimDark
-import com.example.ui.theme.SeekSegmentCursor
-import com.example.ui.theme.SeekSegmentPlayed
-import com.example.ui.theme.SeekSegmentUnplayed
+import com.example.ui.theme.DarkVinylColors
+import com.example.ui.theme.LightVinylColors
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.TabularMonospaceStyle
-import com.example.ui.theme.TextMutedGray
-import com.example.ui.theme.TextOffWhite
+import com.example.ui.theme.VinylColorPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
@@ -146,12 +128,10 @@ fun createCachedImageBitmap(
 /**
  * Draws either:
  * - DARK: Deep AMOLED black (#000000) overlaid with a repeating woven carbon grid texture (#141414 / #0A0A0A)
- * - LIGHT: Classic Braun/Dieter Rams warm matte light-gray faceplate (#E5E3DD) with subtle woven grid
- *
- * Pre-renders the entire background weave pattern once per screen size/theme change into an offscreen
- * [ImageBitmap] using `Canvas(imageBitmap)` inside `drawWithCache`, eliminating per-frame line overdraw.
+ * - LIGHT: Vintage Hi-Fi warm cream/off-white woven texture (#ECEAE4-#E3DFD6)
  */
 fun Modifier.carbonWeaveBackground(isLightTheme: Boolean = false): Modifier = this.drawWithCache {
+    val palette = if (isLightTheme) LightVinylColors else DarkVinylColors
     val wPx = size.width.roundToInt().coerceAtLeast(1)
     val hPx = size.height.roundToInt().coerceAtLeast(1)
     val stepPx = 6.dp.toPx().roundToInt().coerceAtLeast(4)
@@ -159,19 +139,13 @@ fun Modifier.carbonWeaveBackground(isLightTheme: Boolean = false): Modifier = th
     val cellW = (stepPx * 0.72f).coerceAtLeast(2f)
     val cellH = (halfStep * 0.72f).coerceAtLeast(1.5f)
 
-    val baseBg = if (isLightTheme) BraunLightFaceplate else AmoledBlack
-    val weaveLight = if (isLightTheme) BraunLightWeaveB else CarbonWeaveLight
-    val weaveHighlight = if (isLightTheme) Color(0xFFF3F1EC) else CarbonWeaveHighlight
-    val weaveDark = if (isLightTheme) BraunLightWeaveA else CarbonWeaveDark
-
-    // 1. Build a 64x64 woven carbon stamp ImageBitmap using ComposeCanvas(tileImageBitmap)
     val stampMultiple = 12
     val stampSizePx = (stepPx * stampMultiple).coerceAtLeast(24)
     val stampBitmap = ImageBitmap(stampSizePx, stampSizePx, ImageBitmapConfig.Argb8888)
     val stampCanvas = ComposeCanvas(stampBitmap)
     val paint = Paint().apply { style = PaintingStyle.Fill }
 
-    paint.color = baseBg
+    paint.color = palette.screenBase
     stampCanvas.drawRect(0f, 0f, stampSizePx.toFloat(), stampSizePx.toFloat(), paint)
 
     var rowIdx = 0
@@ -180,15 +154,15 @@ fun Modifier.carbonWeaveBackground(isLightTheme: Boolean = false): Modifier = th
         val xOffset = if (rowIdx % 2 == 0) 0f else halfStep.toFloat()
         var x = xOffset
         while (x < stampSizePx) {
-            paint.color = weaveLight
+            paint.color = palette.weaveLight
             stampCanvas.drawRect(x, y, x + cellW, y + cellH, paint)
 
-            paint.color = weaveHighlight
+            paint.color = palette.weaveHighlight
             stampCanvas.drawRect(x, y, x + cellW, y + 1f, paint)
 
             val darkX = x + halfStep
             if (darkX < stampSizePx) {
-                paint.color = weaveDark
+                paint.color = palette.weaveDark
                 stampCanvas.drawRect(darkX, y, darkX + cellW * 0.8f, y + cellH, paint)
             }
             x += stepPx
@@ -197,7 +171,6 @@ fun Modifier.carbonWeaveBackground(isLightTheme: Boolean = false): Modifier = th
         rowIdx++
     }
 
-    // 2. Stamp the tile once into a full-screen offscreen ImageBitmap for this size & theme
     val fullScreenBitmap = ImageBitmap(wPx, hPx, ImageBitmapConfig.Argb8888)
     val screenCanvas = ComposeCanvas(fullScreenBitmap)
     val copyPaint = Paint()
@@ -217,13 +190,14 @@ fun Modifier.carbonWeaveBackground(isLightTheme: Boolean = false): Modifier = th
 }
 
 /**
- * Caches a static mechanical button frame into an offscreen [ImageBitmap] (for both unpressed and pressed
- * states) once per size/state change via `drawWithCache` and `ComposeCanvas(imageBitmap)`.
+ * Caches a static mechanical button frame into an offscreen [ImageBitmap] (both unpressed & pressed)
+ * once per size/state/theme change via `drawWithCache`.
  */
 fun Modifier.cachedMechanicalCapBackground(
     isPressed: Boolean,
     isActive: Boolean,
-    cornerRadius: Dp = 7.dp
+    cornerRadius: Dp = 7.dp,
+    colors: VinylColorPalette = DarkVinylColors
 ): Modifier = this.drawWithCache {
     val wPx = size.width.roundToInt().coerceAtLeast(2)
     val hPx = size.height.roundToInt().coerceAtLeast(2)
@@ -231,10 +205,20 @@ fun Modifier.cachedMechanicalCapBackground(
     val density = Density(density, fontScale)
 
     val normalBitmap = createCachedImageBitmap(wPx, hPx, density) {
-        drawMechanicalCap(isPressed = false, isActive = isActive, cornerRadiusPx = cornerRadiusPx)
+        drawMechanicalCap(
+            isPressed = false,
+            isActive = isActive,
+            cornerRadiusPx = cornerRadiusPx,
+            colors = colors
+        )
     }
     val pressedBitmap = createCachedImageBitmap(wPx, hPx, density) {
-        drawMechanicalCap(isPressed = true, isActive = isActive, cornerRadiusPx = cornerRadiusPx)
+        drawMechanicalCap(
+            isPressed = true,
+            isActive = isActive,
+            cornerRadiusPx = cornerRadiusPx,
+            colors = colors
+        )
     }
 
     onDrawBehind {
@@ -243,7 +227,80 @@ fun Modifier.cachedMechanicalCapBackground(
 }
 
 /**
- * Tiny circular 3dp-core LED indicator with metallic socket rim and warm Braun orange radial glow.
+ * Caches a riveted brushed metallic panel/enclosure using the current [VinylColorPalette].
+ */
+fun Modifier.hardwarePanelBackground(
+    colors: VinylColorPalette,
+    cornerRadius: Dp = 10.dp,
+    isActive: Boolean = false
+): Modifier = this.drawWithCache {
+    val wPx = size.width.roundToInt().coerceAtLeast(2)
+    val hPx = size.height.roundToInt().coerceAtLeast(2)
+    val cr = CornerRadius(cornerRadius.toPx())
+    val strokePx = 1.dp.toPx()
+    val density = Density(density, fontScale)
+
+    val panelBitmap = createCachedImageBitmap(wPx, hPx, density) {
+        // Subtle bottom drop shadow on Light mode
+        if (colors.isLight) {
+            drawRoundRect(
+                color = colors.panelDropShadow,
+                topLeft = Offset(0f, 1.5.dp.toPx()),
+                size = Size(size.width, (size.height - 1.dp.toPx()).coerceAtLeast(1f)),
+                cornerRadius = cr
+            )
+        }
+        val bodyH = if (colors.isLight) (size.height - 1.5.dp.toPx()).coerceAtLeast(1f) else size.height
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(colors.panelTop, colors.panelMid, colors.panelBottom),
+                startY = 0f,
+                endY = bodyH
+            ),
+            topLeft = Offset.Zero,
+            size = Size(size.width, bodyH),
+            cornerRadius = cr
+        )
+        // Soft horizontal brushed texture
+        val lineStep = 3.dp.toPx()
+        var ly = 3.dp.toPx()
+        while (ly < bodyH - 3.dp.toPx()) {
+            drawLine(
+                color = colors.brushedLine,
+                start = Offset(4.dp.toPx(), ly),
+                end = Offset(size.width - 4.dp.toPx(), ly),
+                strokeWidth = 0.8f
+            )
+            ly += lineStep
+        }
+        // Top specular bevel highlight
+        drawLine(
+            color = colors.panelTopHighlight.copy(alpha = if (colors.isLight) 0.9f else 0.45f),
+            start = Offset(cornerRadius.toPx() * 0.7f, 1.dp.toPx()),
+            end = Offset(size.width - cornerRadius.toPx() * 0.7f, 1.dp.toPx()),
+            strokeWidth = 1.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        // Outer border
+        drawRoundRect(
+            color = if (isActive) colors.panelBorderActive else colors.panelBorder,
+            topLeft = Offset(strokePx / 2f, strokePx / 2f),
+            size = Size(
+                (size.width - strokePx).coerceAtLeast(1f),
+                (bodyH - strokePx).coerceAtLeast(1f)
+            ),
+            cornerRadius = cr,
+            style = Stroke(width = strokePx)
+        )
+    }
+
+    onDrawBehind {
+        drawImage(panelBitmap)
+    }
+}
+
+/**
+ * Tiny circular LED indicator with metallic socket rim and warm Braun orange radial glow.
  */
 @Composable
 fun LedIndicatorDot(
@@ -252,8 +309,9 @@ fun LedIndicatorDot(
     highContrast: Boolean = true,
     dotSize: Dp = 5.dp
 ) {
+    val colors = LocalVinylColors.current
     val coreColor by animateColorAsState(
-        targetValue = if (isActive) LedActiveOrange else LedInactiveDark,
+        targetValue = if (isActive) colors.accentLed else colors.ledInactive,
         animationSpec = tween(durationMillis = 150),
         label = "ledCoreColor"
     )
@@ -267,13 +325,12 @@ fun LedIndicatorDot(
         val center = Offset(size.width / 2f, size.height / 2f)
         val coreRadius = (dotSize.toPx()) / 2f
 
-        // Outer ambient orange glow when active
         if (glowAlpha > 0.01f) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        LedActiveOrange.copy(alpha = glowAlpha),
-                        LedActiveOrange.copy(alpha = glowAlpha * 0.35f),
+                        colors.accentLed.copy(alpha = glowAlpha),
+                        colors.accentLed.copy(alpha = glowAlpha * 0.35f),
                         Color.Transparent
                     ),
                     center = center,
@@ -284,30 +341,27 @@ fun LedIndicatorDot(
             )
         }
 
-        // Recessed dark metallic bezel socket
         drawCircle(
-            color = LedRimDark,
+            color = colors.ledRim,
             radius = coreRadius * 1.32f,
             center = center
         )
         drawCircle(
-            color = Color(0xFF333333),
+            color = colors.ledRimStroke,
             radius = coreRadius * 1.32f,
             center = center,
             style = Stroke(width = 0.8.dp.toPx())
         )
 
-        // Inner LED lens
         drawCircle(
             color = coreColor,
             radius = coreRadius,
             center = center
         )
 
-        // Tiny specular highlight dot
         if (isActive) {
             drawCircle(
-                color = Color(0xFFFFB088),
+                color = colors.ledSpecular,
                 radius = coreRadius * 0.35f,
                 center = Offset(center.x - coreRadius * 0.25f, center.y - coreRadius * 0.25f)
             )
@@ -316,9 +370,8 @@ fun LedIndicatorDot(
 }
 
 /**
- * Tactile mechanical button with dark brushed metallic-matte gradient, 1dp border,
- * recessed outer socket, subtle inner highlight, press depression, and haptic tick.
- * Uses offscreen ImageBitmap caching via [cachedMechanicalCapBackground].
+ * Tactile mechanical button with brushed metallic gradient, border, recessed socket,
+ * specular bevel highlight, press depression, and haptic tick.
  */
 @Composable
 fun MechanicalButton(
@@ -334,6 +387,7 @@ fun MechanicalButton(
     contentDescriptionText: String = "",
     content: @Composable () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -404,7 +458,8 @@ fun MechanicalButton(
                 .cachedMechanicalCapBackground(
                     isPressed = isPressed,
                     isActive = isActive,
-                    cornerRadius = cornerRadius
+                    cornerRadius = cornerRadius,
+                    colors = colors
                 )
                 .padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center
@@ -415,13 +470,13 @@ fun MechanicalButton(
 }
 
 /**
- * Draws the realistic brushed metal mechanical keycap with recessed outer groove,
- * vertical matte gradient, brushed horizontal micro-lines, 1dp border, and top specular bevel.
+ * Draws the realistic brushed metal mechanical keycap using theme tokens.
  */
 fun DrawScope.drawMechanicalCap(
     isPressed: Boolean,
     isActive: Boolean,
-    cornerRadiusPx: Float
+    cornerRadiusPx: Float,
+    colors: VinylColorPalette = DarkVinylColors
 ) {
     val outerRadius = CornerRadius(cornerRadiusPx + 2.dp.toPx())
     val capRadius = CornerRadius(cornerRadiusPx)
@@ -429,7 +484,7 @@ fun DrawScope.drawMechanicalCap(
 
     // Outer recessed cavity bezel
     drawRoundRect(
-        color = ButtonOuterBezel,
+        color = colors.capOuterBezel,
         topLeft = Offset.Zero,
         size = size,
         cornerRadius = outerRadius
@@ -441,9 +496,19 @@ fun DrawScope.drawMechanicalCap(
         (size.height - inset * 2).coerceAtLeast(2f)
     )
 
+    // Subtle bottom drop shadow inside light socket
+    if (colors.isLight && !isPressed) {
+        drawRoundRect(
+            color = colors.panelDropShadow,
+            topLeft = Offset(capTopLeft.x, capTopLeft.y + 1.dp.toPx()),
+            size = capSize,
+            cornerRadius = capRadius
+        )
+    }
+
     // Metallic vertical gradient fill
-    val topColor = if (isPressed) ButtonPressedTop else ButtonTopGradient
-    val bottomColor = if (isPressed) ButtonPressedBottom else ButtonBottomGradient
+    val topColor = if (isPressed) colors.capPressedTop else colors.capTop
+    val bottomColor = if (isPressed) colors.capPressedBottom else colors.capBottom
     drawRoundRect(
         brush = Brush.verticalGradient(
             colors = listOf(topColor, bottomColor),
@@ -460,7 +525,7 @@ fun DrawScope.drawMechanicalCap(
     var ly = capTopLeft.y + 3.dp.toPx()
     while (ly < capTopLeft.y + capSize.height - 3.dp.toPx()) {
         drawLine(
-            color = Color.White.copy(alpha = 0.025f),
+            color = colors.brushedLine,
             start = Offset(capTopLeft.x + 3.dp.toPx(), ly),
             end = Offset(capTopLeft.x + capSize.width - 3.dp.toPx(), ly),
             strokeWidth = 1f
@@ -471,7 +536,11 @@ fun DrawScope.drawMechanicalCap(
     // Top inner specular highlight line (dims when depressed)
     if (!isPressed) {
         drawLine(
-            color = if (isActive) ButtonInnerHighlight.copy(alpha = 0.85f) else ButtonInnerHighlight.copy(alpha = 0.55f),
+            color = if (isActive) {
+                colors.capHighlight.copy(alpha = if (colors.isLight) 0.95f else 0.85f)
+            } else {
+                colors.capHighlight.copy(alpha = if (colors.isLight) 0.82f else 0.55f)
+            },
             start = Offset(capTopLeft.x + cornerRadiusPx * 0.7f, capTopLeft.y + 1.dp.toPx()),
             end = Offset(capTopLeft.x + capSize.width - cornerRadiusPx * 0.7f, capTopLeft.y + 1.dp.toPx()),
             strokeWidth = 1.dp.toPx(),
@@ -479,9 +548,9 @@ fun DrawScope.drawMechanicalCap(
         )
     }
 
-    // 1dp #2E2E2E border
+    // 1dp border
     drawRoundRect(
-        color = if (isActive) Color(0xFF3D3D3D) else ButtonBorderColor,
+        color = if (isActive) colors.capBorderActive else colors.capBorder,
         topLeft = capTopLeft,
         size = capSize,
         cornerRadius = capRadius,
@@ -490,13 +559,7 @@ fun DrawScope.drawMechanicalCap(
 }
 
 /**
- * Self-contained, isolated SeekBarSection composable that owns the 1 Hz (`delay(1000L)`)
- * `player.currentPosition` polling loop.
- *
- * - Polls once per second (`delay(1000L)`) matching the `00:00` timer resolution while playing.
- * - Stops the polling loop completely when `isPlaying == false` or `Lifecycle.State` is below `STARTED`.
- * - Because playback position state lives strictly inside `SeekBarSection`, reading position never
- *   triggers recomposition of the album art, top navigation bar, or transport buttons.
+ * Self-contained, isolated SeekBarSection composable that owns the 1 Hz `player.currentPosition` loop.
  */
 @Composable
 fun SeekBarSection(
@@ -542,8 +605,6 @@ fun SeekBarSection(
 
 /**
  * Classic LED Equalizer-Style Segmented Seek Bar with smooth drag/tap scrubbing and haptic ticks.
- * Reads [positionMsProvider] strictly inside the draw phase (`Canvas` / `drawBehind`) and the
- * isolated [ElapsedTimeReadout] leaf composable so the parent screen never recomposes on ticks.
  */
 @Composable
 fun LedSegmentedSeekBar(
@@ -554,6 +615,7 @@ fun LedSegmentedSeekBar(
     modifier: Modifier = Modifier,
     segmentCount: Int = 38
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val safeDuration = durationMs.coerceAtLeast(1000L)
@@ -571,7 +633,8 @@ fun LedSegmentedSeekBar(
                 }
                 .pointerInput(hapticsEnabled, segmentCount) {
                     detectTapGestures { offset ->
-                        val fraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        val safeWidth = size.width.toFloat().coerceAtLeast(1f)
+                        val fraction = (offset.x / safeWidth).coerceIn(0f, 1f)
                         val newSeg = (fraction * (segmentCount - 1)).roundToInt()
                         if (newSeg != lastHapticSegment && hapticsEnabled) {
                             performMechanicalDetentTick(view, haptic)
@@ -583,7 +646,8 @@ fun LedSegmentedSeekBar(
                 .pointerInput(hapticsEnabled, segmentCount) {
                     detectHorizontalDragGestures { change, _ ->
                         change.consume()
-                        val fraction = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        val safeWidth = size.width.toFloat().coerceAtLeast(1f)
+                        val fraction = (change.position.x / safeWidth).coerceIn(0f, 1f)
                         val newSeg = (fraction * (segmentCount - 1)).roundToInt()
                         if (newSeg != lastHapticSegment && hapticsEnabled) {
                             performMechanicalDetentTick(view, haptic)
@@ -616,14 +680,14 @@ fun LedSegmentedSeekBar(
                     val isCursor = i == activeSegmentIndex
 
                     val segmentColor = when {
-                        isCursor -> SeekSegmentCursor
-                        isPlayed -> SeekSegmentPlayed
-                        else -> SeekSegmentUnplayed
+                        isCursor -> colors.seekCursor
+                        isPlayed -> colors.seekPlayed
+                        else -> colors.seekUnplayed
                     }
 
                     // Recessed slot shadow behind each LED block
                     drawRoundRect(
-                        color = Color(0xFF090909),
+                        color = colors.seekSlotShadow,
                         topLeft = Offset(x - 0.5f, -0.5f),
                         size = Size(segWidth + 1f, segHeight + 1f),
                         cornerRadius = corner
@@ -660,7 +724,7 @@ fun LedSegmentedSeekBar(
             Text(
                 text = totalDurationText,
                 style = TabularMonospaceStyle.copy(
-                    color = TextMutedGray,
+                    color = colors.textSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 ),
@@ -674,13 +738,14 @@ fun LedSegmentedSeekBar(
 private fun ElapsedTimeReadout(
     positionMsProvider: () -> Long
 ) {
+    val colors = LocalVinylColors.current
     val elapsedText by remember(positionMsProvider) {
         derivedStateOf { formatDurationMmSs(positionMsProvider()) }
     }
     Text(
         text = elapsedText,
         style = TabularMonospaceStyle.copy(
-            color = TextMutedGray,
+            color = colors.textSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium
         ),
@@ -696,11 +761,11 @@ fun formatDurationMmSs(durationMs: Long): String {
 }
 
 /**
- * Custom Canvas Hardware Icons for the Top Nav & Primary Transport Buttons
- * (Zero external assets — drawn purely via Path & DrawScope).
+ * Custom Canvas Hardware Icons for the Top Nav & Primary Transport Buttons.
  */
 @Composable
-fun GearHardwareIcon(modifier: Modifier = Modifier, tint: Color = TextMutedGray) {
+fun GearHardwareIcon(modifier: Modifier = Modifier, tint: Color = LocalVinylColors.current.textSecondary) {
+    val colors = LocalVinylColors.current
     Canvas(modifier = modifier.size(16.dp)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -729,7 +794,7 @@ fun GearHardwareIcon(modifier: Modifier = Modifier, tint: Color = TextMutedGray)
             style = Stroke(width = 2.dp.toPx())
         )
         drawCircle(
-            color = ButtonBottomGradient,
+            color = colors.capBottom,
             radius = innerR * 0.85f,
             center = Offset(cx, cy)
         )
@@ -742,8 +807,9 @@ fun GearHardwareIcon(modifier: Modifier = Modifier, tint: Color = TextMutedGray)
 @Composable
 fun VerticalThreeDotsHardwareIcon(
     modifier: Modifier = Modifier,
-    tint: Color = TextOffWhite
+    tint: Color = LocalVinylColors.current.textPrimary
 ) {
+    val colors = LocalVinylColors.current
     Canvas(modifier = modifier.size(16.dp)) {
         val cx = size.width / 2f
         val dotRadius = 1.65.dp.toPx()
@@ -753,9 +819,8 @@ fun VerticalThreeDotsHardwareIcon(
             size.height * 0.78f
         )
         for (cy in yPositions) {
-            // Subtle recessed socket shadow under each dot
             drawCircle(
-                color = Color.Black.copy(alpha = 0.55f),
+                color = if (colors.isLight) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f),
                 radius = dotRadius * 1.15f,
                 center = Offset(cx, cy + 0.6.dp.toPx())
             )
@@ -769,21 +834,20 @@ fun VerticalThreeDotsHardwareIcon(
 }
 
 /**
- * Compact playlist icon (horizontal bars + eighth note + glowing orange LED dot)
- * for the left-side playlist button on the Main Player Screen opposite the three-dot (`⋮`) button.
+ * Compact playlist icon (horizontal bars + eighth note + glowing orange LED dot).
  */
 @Composable
 fun PlaylistHardwareIcon(
     modifier: Modifier = Modifier,
-    tint: Color = TextOffWhite,
+    tint: Color = LocalVinylColors.current.textPrimary,
     ledActive: Boolean = true
 ) {
+    val colors = LocalVinylColors.current
     Canvas(modifier = modifier.size(18.dp)) {
         val w = size.width
         val h = size.height
         val barStroke = 1.65.dp.toPx()
 
-        // 3 horizontal playlist bars on the left
         drawLine(
             color = tint,
             start = Offset(w * 0.10f, h * 0.28f),
@@ -806,7 +870,6 @@ fun PlaylistHardwareIcon(
             cap = StrokeCap.Round
         )
 
-        // Eighth note on the right
         val stemX = w * 0.72f
         val stemTop = h * 0.24f
         val stemBottom = h * 0.75f
@@ -817,7 +880,6 @@ fun PlaylistHardwareIcon(
             strokeWidth = 1.6.dp.toPx(),
             cap = StrokeCap.Round
         )
-        // Note flag
         drawLine(
             color = tint,
             start = Offset(stemX, stemTop),
@@ -825,30 +887,28 @@ fun PlaylistHardwareIcon(
             strokeWidth = 1.6.dp.toPx(),
             cap = StrokeCap.Round
         )
-        // Note head
         drawCircle(
             color = tint,
             radius = 2.2.dp.toPx(),
             center = Offset(stemX - 1.3.dp.toPx(), stemBottom)
         )
 
-        // Glowing orange LED dot at top-right of the button icon
         val ledCenter = Offset(w * 0.86f, h * 0.16f)
         val ledR = 1.9.dp.toPx()
         if (ledActive) {
             drawCircle(
-                color = LedActiveOrange.copy(alpha = 0.40f),
+                color = colors.accentLed.copy(alpha = 0.40f),
                 radius = ledR * 2.1f,
                 center = ledCenter
             )
             drawCircle(
-                color = LedActiveOrange,
+                color = colors.accentLed,
                 radius = ledR,
                 center = ledCenter
             )
         } else {
             drawCircle(
-                color = LedInactiveDark,
+                color = colors.ledInactive,
                 radius = ledR,
                 center = ledCenter
             )
@@ -857,7 +917,10 @@ fun PlaylistHardwareIcon(
 }
 
 @Composable
-fun PrevTransportIcon(modifier: Modifier = Modifier, tint: Color = Color(0xFF707070)) {
+fun PrevTransportIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalVinylColors.current.iconMuted
+) {
     Canvas(modifier = modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
@@ -882,7 +945,10 @@ fun PrevTransportIcon(modifier: Modifier = Modifier, tint: Color = Color(0xFF707
 }
 
 @Composable
-fun NextTransportIcon(modifier: Modifier = Modifier, tint: Color = Color(0xFF707070)) {
+fun NextTransportIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalVinylColors.current.iconMuted
+) {
     Canvas(modifier = modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
@@ -911,8 +977,13 @@ fun PlayPauseTransportIcon(
     isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val playTint = if (isPlaying) TextOffWhite else Color(0xFF7A7A7A)
-    val pauseTint = if (!isPlaying) Color(0xFF8C8C8C) else Color(0xFF686868)
+    val colors = LocalVinylColors.current
+    val playTint = if (isPlaying) colors.textPrimary else colors.iconMuted
+    val pauseTint = if (!isPlaying) {
+        if (colors.isLight) colors.textPrimary else Color(0xFF8C8C8C)
+    } else {
+        colors.iconMuted
+    }
 
     Canvas(modifier = modifier.size(width = 36.dp, height = 22.dp)) {
         val w = size.width
@@ -950,7 +1021,8 @@ fun RepeatTransportIcon(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (isActive) TextOffWhite else Color(0xFF707070)
+    val colors = LocalVinylColors.current
+    val tint = if (isActive) colors.textPrimary else colors.iconMuted
     Canvas(modifier = modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
@@ -999,7 +1071,8 @@ fun EqSlidersTransportIcon(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (isActive) TextOffWhite else Color(0xFF707070)
+    val colors = LocalVinylColors.current
+    val tint = if (isActive) colors.textPrimary else colors.iconMuted
     Canvas(modifier = modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
@@ -1033,11 +1106,11 @@ fun EqSlidersTransportIcon(
 }
 
 /**
- * Corner metallic rivet with screw slot for the Repeat Pop-Up Panel and Hardware Modals.
- * Uses offscreen ImageBitmap caching via `drawWithCache` so rivets are rasterized once.
+ * Corner metallic rivet with screw slot. Uses [LocalVinylColors] and caches via `drawWithCache`.
  */
 @Composable
 fun CornerRivet(modifier: Modifier = Modifier) {
+    val colors = LocalVinylColors.current
     Spacer(
         modifier = modifier
             .size(10.dp)
@@ -1052,13 +1125,13 @@ fun CornerRivet(modifier: Modifier = Modifier) {
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val r = size.minDimension / 2f
                     drawCircle(
-                        color = Color(0xFF101010),
+                        color = colors.rivetShadow,
                         radius = r,
                         center = center
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF4A4A4A), Color(0xFF222222)),
+                            colors = listOf(colors.rivetTop, colors.rivetBottom),
                             center = Offset(center.x - r * 0.2f, center.y - r * 0.2f),
                             radius = r * 0.9f
                         ),
@@ -1066,7 +1139,7 @@ fun CornerRivet(modifier: Modifier = Modifier) {
                         center = center
                     )
                     drawLine(
-                        color = Color(0xFF141414),
+                        color = colors.rivetSlot,
                         start = Offset(center.x - r * 0.45f, center.y - r * 0.25f),
                         end = Offset(center.x + r * 0.45f, center.y + r * 0.25f),
                         strokeWidth = 1.1.dp.toPx(),

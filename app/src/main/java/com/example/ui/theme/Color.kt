@@ -7,12 +7,13 @@ val CarbonWeaveDark = Color(0xFF0A0A0A)
 val CarbonWeaveLight = Color(0xFF141414)
 val CarbonWeaveHighlight = Color(0xFF1C1C1C)
 
-// Classic Braun / Dieter Rams warm matte light-gray faceplate colors
-val BraunLightFaceplate = Color(0xFFE5E3DD)
-val BraunLightWeaveA = Color(0xFFDDDAD2)
+// Classic Braun / Dieter Rams warm matte light-gray faceplate colors (Brushed Light Aluminum / Warm Silver)
+val BraunLightFaceplate = Color(0xFFE7E4DC)
+val BraunLightWeaveA = Color(0xFFE3DFD6)
 val BraunLightWeaveB = Color(0xFFECEAE4)
-val BraunLightTextPrimary = Color(0xFF1B1B1B)
-val BraunLightTextSecondary = Color(0xFF4F4D48)
+val BraunLightWeaveHighlight = Color(0xFFF5F3EE)
+val BraunLightTextPrimary = Color(0xFF1E1D1B)
+val BraunLightTextSecondary = Color(0xFF5C5852)
 
 val ButtonTopGradient = Color(0xFF252525)
 val ButtonBottomGradient = Color(0xFF121212)

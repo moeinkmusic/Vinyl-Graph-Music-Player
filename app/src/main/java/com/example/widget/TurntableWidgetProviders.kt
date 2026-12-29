@@ -166,17 +166,26 @@ object TurntableWidgetUpdater {
 
         val rawArtist = artistOverride.ifBlank { snapshot?.artist ?: "THE CLASH" }.uppercase(Locale.US).trim()
         val rawTitle = titleOverride.ifBlank { snapshot?.title ?: "LONDON CALLING" }.uppercase(Locale.US).trim()
+        val isLightTheme = TurntableWidgetRenderer.isLightThemeEnabled(appContext)
 
         // 1. Update 2:1 Wide widgets: live segmented LED seek bar + overflowing text marquee window
         if (wideIds.isNotEmpty()) {
             try {
                 val seekBarBmp = try {
-                    TurntableWidgetRenderer.renderWideSeekBarBitmap(progressFraction)
+                    TurntableWidgetRenderer.renderWideSeekBarBitmap(
+                        progressFraction = progressFraction,
+                        isLightTheme = isLightTheme
+                    )
                 } catch (t: Throwable) {
                     Log.w(TAG, "Failed to render wide seek bar bitmap", t)
                     null
                 }
-                val partialWide = RemoteViews(appContext.packageName, R.layout.widget_wide_turntable)
+                val wideLayoutId = if (isLightTheme) {
+                    R.layout.widget_wide_turntable_light
+                } else {
+                    R.layout.widget_wide_turntable
+                }
+                val partialWide = RemoteViews(appContext.packageName, wideLayoutId)
                 if (seekBarBmp != null) {
                     partialWide.setImageViewBitmap(R.id.widget_seek_bar_surface, seekBarBmp)
                 }
@@ -204,7 +213,12 @@ object TurntableWidgetUpdater {
             val scrollTitle = rawTitle.length > SQUARE_MARQUEE_MAX_CHARS
             if (scrollArtist || scrollTitle) {
                 try {
-                    val partialSquare = RemoteViews(appContext.packageName, R.layout.widget_square_turntable)
+                    val squareLayoutId = if (isLightTheme) {
+                        R.layout.widget_square_turntable_light
+                    } else {
+                        R.layout.widget_square_turntable
+                    }
+                    val partialSquare = RemoteViews(appContext.packageName, squareLayoutId)
                     if (scrollArtist) {
                         partialSquare.setTextViewText(
                             R.id.widget_artist_text,
@@ -285,6 +299,12 @@ object TurntableWidgetUpdater {
         }
         val artistText = snapshot.artist.uppercase(Locale.US)
         val titleText = snapshot.title.uppercase(Locale.US)
+        val isLightTheme = TurntableWidgetRenderer.isLightThemeEnabled(appContext)
+        val squareLayoutId = if (isLightTheme) {
+            R.layout.widget_square_turntable_light
+        } else {
+            R.layout.widget_square_turntable
+        }
         val openPlayerIntent = buildOpenMainPlayerPendingIntent(appContext)
         for (widgetId in appWidgetIds) {
             try {
@@ -294,13 +314,14 @@ object TurntableWidgetUpdater {
                         context = appContext,
                         snapshot = snapshot,
                         opacityPercent = opacity,
-                        includeMetadataText = false
+                        includeMetadataText = false,
+                        isLightTheme = isLightTheme
                     )
                 } catch (t: Throwable) {
                     Log.w(TAG, "Failed to render square widget bitmap", t)
                     null
                 }
-                val views = RemoteViews(context.packageName, R.layout.widget_square_turntable).apply {
+                val views = RemoteViews(context.packageName, squareLayoutId).apply {
                     if (bitmap != null) {
                         setImageViewBitmap(R.id.widget_canvas_surface, bitmap)
                     }
@@ -359,6 +380,12 @@ object TurntableWidgetUpdater {
         }
         val artistText = snapshot.artist.uppercase(Locale.US)
         val titleText = snapshot.title.uppercase(Locale.US)
+        val isLightTheme = TurntableWidgetRenderer.isLightThemeEnabled(appContext)
+        val wideLayoutId = if (isLightTheme) {
+            R.layout.widget_wide_turntable_light
+        } else {
+            R.layout.widget_wide_turntable
+        }
         val openPlayerIntent = buildOpenMainPlayerPendingIntent(appContext)
         for (widgetId in appWidgetIds) {
             try {
@@ -369,19 +396,23 @@ object TurntableWidgetUpdater {
                         snapshot = snapshot,
                         opacityPercent = opacity,
                         includeMetadataText = false,
-                        includeSeekBar = false
+                        includeSeekBar = false,
+                        isLightTheme = isLightTheme
                     )
                 } catch (t: Throwable) {
                     Log.w(TAG, "Failed to render wide widget bitmap", t)
                     null
                 }
                 val seekBarBmp = try {
-                    TurntableWidgetRenderer.renderWideSeekBarBitmap(snapshot.progressFraction)
+                    TurntableWidgetRenderer.renderWideSeekBarBitmap(
+                        progressFraction = snapshot.progressFraction,
+                        isLightTheme = isLightTheme
+                    )
                 } catch (t: Throwable) {
                     Log.w(TAG, "Failed to render wide seek bar bitmap", t)
                     null
                 }
-                val views = RemoteViews(context.packageName, R.layout.widget_wide_turntable).apply {
+                val views = RemoteViews(context.packageName, wideLayoutId).apply {
                     if (bitmap != null) {
                         setImageViewBitmap(R.id.widget_canvas_surface, bitmap)
                     }

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.vinylplayer.braunx"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "5.0"
+    versionCode = 20
+    versionName = "20.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

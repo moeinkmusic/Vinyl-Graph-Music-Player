@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,14 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -49,16 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audio.AudioTrack
 import com.example.audio.BrowseCategory
+import com.example.audio.CustomPlaylist
 import com.example.audio.RepeatOption
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.TabularMonospaceStyle
-import com.example.ui.theme.TelemetryOrange
-import com.example.ui.theme.TextMutedGray
-import com.example.ui.theme.TextOffWhite
 import kotlin.math.roundToInt
 
 /**
- * Reusable matte-black mechanical hardware modal frame with metallic borders and 4 corner rivets.
- * Caches the static modal faceplate and metallic border into an offscreen ImageBitmap once per modal size.
+ * Reusable riveted mechanical hardware modal frame themed via [LocalVinylColors].
  */
 @Composable
 fun MechanicalHardwareModalFrame(
@@ -68,6 +66,7 @@ fun MechanicalHardwareModalFrame(
     testTagName: String = "mechanical_modal",
     content: @Composable () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     BackHandler(onBack = onDismiss)
 
     val backdropInteraction = remember { MutableInteractionSource() }
@@ -76,7 +75,7 @@ fun MechanicalHardwareModalFrame(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.78f))
+            .background(colors.modalBackdrop)
             .clickable(
                 interactionSource = backdropInteraction,
                 indication = null,
@@ -104,14 +103,21 @@ fun MechanicalHardwareModalFrame(
                         val cr = CornerRadius(cornerPx, cornerPx)
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFF1E1E1E), Color(0xFF111111), Color(0xFF0C0C0C))
+                                colors = listOf(colors.panelTop, colors.panelMid, colors.panelBottom)
                             ),
                             size = size,
                             cornerRadius = cr
                         )
+                        // Subtle top bevel highlight
+                        drawLine(
+                            color = colors.panelTopHighlight.copy(alpha = if (colors.isLight) 0.9f else 0.35f),
+                            start = Offset(cornerPx * 0.7f, 1.dp.toPx()),
+                            end = Offset(size.width - cornerPx * 0.7f, 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFF424242), Color(0xFF222222))
+                                colors = listOf(colors.panelBorderActive.takeIf { !colors.isLight } ?: colors.panelTopHighlight, colors.panelBorder)
                             ),
                             topLeft = Offset(strokePx / 2f, strokePx / 2f),
                             size = Size(
@@ -134,7 +140,6 @@ fun MechanicalHardwareModalFrame(
                 .testTag(testTagName)
                 .padding(14.dp)
         ) {
-            // 4 Metallic Corner Rivets
             CornerRivet(modifier = Modifier.align(Alignment.TopStart))
             CornerRivet(modifier = Modifier.align(Alignment.TopEnd))
             CornerRivet(modifier = Modifier.align(Alignment.BottomStart))
@@ -149,7 +154,7 @@ fun MechanicalHardwareModalFrame(
                 Text(
                     text = title,
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.sp
@@ -161,7 +166,7 @@ fun MechanicalHardwareModalFrame(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(Color(0xFF2A2A2A))
+                        .background(colors.divider)
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -171,15 +176,6 @@ fun MechanicalHardwareModalFrame(
     }
 }
 
-/**
- * Repeat Pop-Up Dialog:
- * Centered matte-black mechanical pop-up panel with metallic borders, 4 corner rivets,
- * header REPEAT, and 4 stacked mechanical selector buttons with individual orange LED dots:
- * - REPEAT ALL SONGS
- * - REPEAT SELECTED TRACK
- * - REPEAT ALBUM
- * - DON'T REPEAT
- */
 @Composable
 fun RepeatPopupDialog(
     selectedOption: RepeatOption,
@@ -188,6 +184,7 @@ fun RepeatPopupDialog(
     onSelectOption: (RepeatOption) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
 
     MechanicalHardwareModalFrame(
@@ -209,7 +206,8 @@ fun RepeatPopupDialog(
                         .cachedMechanicalCapBackground(
                             isPressed = false,
                             isActive = isSelected,
-                            cornerRadius = 7.dp
+                            cornerRadius = 7.dp,
+                            colors = colors
                         )
                         .clickable {
                             if (hapticsEnabled) {
@@ -224,7 +222,7 @@ fun RepeatPopupDialog(
                     Text(
                         text = option.label,
                         style = TabularMonospaceStyle.copy(
-                            color = if (isSelected) TextOffWhite else TextMutedGray,
+                            color = if (isSelected) colors.textPrimary else colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             letterSpacing = 0.8.sp
@@ -249,16 +247,6 @@ enum class TrackMenuOption(val label: String, val testTag: String) {
     DELETE("DELETE", "track_option_delete")
 }
 
-/**
- * Track Options Pop-Up Dialog:
- * Centered riveted matte-black metallic framed dialog opened by the right-side three-dot (`⋮`) button,
- * containing 5 stacked mechanical selector buttons:
- * 1. `ADD TO PLAYLIST`
- * 2. `GO TO THE ARTIST`
- * 3. `GO TO THE ALBUM`
- * 4. `SHARE`
- * 5. `DELETE`
- */
 @Composable
 fun TrackOptionsPopupDialog(
     currentTrack: AudioTrack?,
@@ -267,6 +255,7 @@ fun TrackOptionsPopupDialog(
     onSelectOption: (TrackMenuOption) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
 
     MechanicalHardwareModalFrame(
@@ -283,7 +272,7 @@ fun TrackOptionsPopupDialog(
                 Text(
                     text = "${currentTrack.artist} • ${currentTrack.title}",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.8.sp
@@ -307,7 +296,8 @@ fun TrackOptionsPopupDialog(
                         .cachedMechanicalCapBackground(
                             isPressed = false,
                             isActive = true,
-                            cornerRadius = 7.dp
+                            cornerRadius = 7.dp,
+                            colors = colors
                         )
                         .clickable {
                             if (hapticsEnabled) {
@@ -322,7 +312,7 @@ fun TrackOptionsPopupDialog(
                     Text(
                         text = option.label,
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.0.sp
@@ -339,26 +329,19 @@ fun TrackOptionsPopupDialog(
     }
 }
 
-/**
- * ADD TO PLAYLIST Pop-Up Dialog:
- * Riveted matte-black mechanical dialog listing all existing custom playlists
- * (with an orange LED indicator if [currentTrack] is already inside) plus a text field
- * and `+ CREATE` button to create a new playlist and immediately add [currentTrack] to it.
- */
 @Composable
 fun AddToPlaylistPopupDialog(
     currentTrack: AudioTrack?,
-    playlists: List<com.example.audio.CustomPlaylist>,
+    playlists: List<CustomPlaylist>,
     highContrastLed: Boolean,
     hapticsEnabled: Boolean,
     onToggleTrackInPlaylist: (String) -> Unit,
     onCreatePlaylistAndAdd: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
-    var newPlaylistName by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf("")
-    }
+    var newPlaylistName by remember { mutableStateOf("") }
 
     MechanicalHardwareModalFrame(
         title = "ADD TO PLAYLIST",
@@ -374,7 +357,7 @@ fun AddToPlaylistPopupDialog(
                 Text(
                     text = "${currentTrack.artist} • ${currentTrack.title}",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 0.8.sp
@@ -386,7 +369,6 @@ fun AddToPlaylistPopupDialog(
                 )
             }
 
-            // Existing custom playlists list with orange LED indicator if currentTrack is already inside
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -408,7 +390,8 @@ fun AddToPlaylistPopupDialog(
                             .cachedMechanicalCapBackground(
                                 isPressed = false,
                                 isActive = isTrackInside,
-                                cornerRadius = 7.dp
+                                cornerRadius = 7.dp,
+                                colors = colors
                             )
                             .clickable {
                                 if (hapticsEnabled) {
@@ -428,7 +411,7 @@ fun AddToPlaylistPopupDialog(
                             Text(
                                 text = playlist.title,
                                 style = TabularMonospaceStyle.copy(
-                                    color = if (isTrackInside) TextOffWhite else Color(0xFFD2D2D2),
+                                    color = if (isTrackInside) colors.textPrimary else colors.textPrimary.copy(alpha = 0.88f),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp
@@ -439,7 +422,7 @@ fun AddToPlaylistPopupDialog(
                             Text(
                                 text = "${playlist.trackIds.size} SONGS",
                                 style = TabularMonospaceStyle.copy(
-                                    color = if (isTrackInside) TelemetryOrange else TextMutedGray,
+                                    color = if (isTrackInside) colors.accentText else colors.textSecondary,
                                     fontSize = 10.sp,
                                     letterSpacing = 0.5.sp
                                 ),
@@ -456,15 +439,13 @@ fun AddToPlaylistPopupDialog(
                 }
             }
 
-            // Divider before + CREATE new playlist input row
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Color(0xFF2A2A2A))
+                    .background(colors.divider)
             )
 
-            // Text field + "+ CREATE" mechanical button to create a new playlist and immediately add currentTrack
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -475,10 +456,10 @@ fun AddToPlaylistPopupDialog(
                         .weight(1f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0xFF101010))
+                        .background(colors.wellFill)
                         .border(
                             width = 1.dp,
-                            color = if (newPlaylistName.isNotBlank()) TelemetryOrange else Color(0xFF3A3A3A),
+                            color = if (newPlaylistName.isNotBlank()) colors.accentText else colors.wellBorder,
                             shape = RoundedCornerShape(7.dp)
                         )
                         .padding(horizontal = 10.dp)
@@ -489,7 +470,7 @@ fun AddToPlaylistPopupDialog(
                         Text(
                             text = "NEW PLAYLIST NAME...",
                             style = TabularMonospaceStyle.copy(
-                                color = TextMutedGray.copy(alpha = 0.65f),
+                                color = colors.textSecondary.copy(alpha = 0.72f),
                                 fontSize = 11.sp,
                                 letterSpacing = 0.6.sp
                             ),
@@ -497,17 +478,17 @@ fun AddToPlaylistPopupDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    androidx.compose.foundation.text.BasicTextField(
+                    BasicTextField(
                         value = newPlaylistName,
                         onValueChange = { if (it.length <= 28) newPlaylistName = it },
                         singleLine = true,
                         textStyle = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         ),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(TelemetryOrange),
+                        cursorBrush = SolidColor(colors.accentLed),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -532,7 +513,7 @@ fun AddToPlaylistPopupDialog(
                     Text(
                         text = "+ CREATE",
                         style = TabularMonospaceStyle.copy(
-                            color = if (newPlaylistName.isNotBlank()) TelemetryOrange else TextOffWhite,
+                            color = if (newPlaylistName.isNotBlank()) colors.accentText else colors.textPrimary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
@@ -553,7 +534,7 @@ fun AddToPlaylistPopupDialog(
                 Text(
                     text = "DONE",
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
@@ -564,10 +545,6 @@ fun AddToPlaylistPopupDialog(
     }
 }
 
-/**
- * Riveted matte-black mechanical dialog for creating a new playlist (`+ NEW` on `MY PLAYLISTS`)
- * or renaming/clearing `FAVORITES` (or any playlist).
- */
 @Composable
 fun CreateOrRenamePlaylistPopupDialog(
     isRenameMode: Boolean,
@@ -578,9 +555,8 @@ fun CreateOrRenamePlaylistPopupDialog(
     onClearTracks: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    var inputName by androidx.compose.runtime.remember(initialName) {
-        androidx.compose.runtime.mutableStateOf(initialName)
-    }
+    val colors = LocalVinylColors.current
+    var inputName by remember(initialName) { mutableStateOf(initialName) }
 
     MechanicalHardwareModalFrame(
         title = if (isRenameMode) "PLAYLIST OPTIONS" else "NEW PLAYLIST",
@@ -597,10 +573,10 @@ fun CreateOrRenamePlaylistPopupDialog(
                     .fillMaxWidth()
                     .height(46.dp)
                     .clip(RoundedCornerShape(7.dp))
-                    .background(Color(0xFF101010))
+                    .background(colors.wellFill)
                     .border(
                         width = 1.2.dp,
-                        color = TelemetryOrange,
+                        color = colors.accentText,
                         shape = RoundedCornerShape(7.dp)
                     )
                     .padding(horizontal = 12.dp)
@@ -611,23 +587,23 @@ fun CreateOrRenamePlaylistPopupDialog(
                     Text(
                         text = "ENTER PLAYLIST TITLE...",
                         style = TabularMonospaceStyle.copy(
-                            color = TextMutedGray.copy(alpha = 0.65f),
+                            color = colors.textSecondary.copy(alpha = 0.72f),
                             fontSize = 12.sp,
                             letterSpacing = 0.8.sp
                         )
                     )
                 }
-                androidx.compose.foundation.text.BasicTextField(
+                BasicTextField(
                     value = inputName,
                     onValueChange = { if (it.length <= 28) inputName = it },
                     singleLine = true,
                     textStyle = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     ),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(TelemetryOrange),
+                    cursorBrush = SolidColor(colors.accentLed),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -648,7 +624,7 @@ fun CreateOrRenamePlaylistPopupDialog(
                     Text(
                         text = "CLEAR ALL TRACK REFERENCES",
                         style = TabularMonospaceStyle.copy(
-                            color = TelemetryOrange,
+                            color = colors.accentText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.7.sp
@@ -673,7 +649,7 @@ fun CreateOrRenamePlaylistPopupDialog(
                     Text(
                         text = "CANCEL",
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
@@ -698,7 +674,7 @@ fun CreateOrRenamePlaylistPopupDialog(
                     Text(
                         text = if (isRenameMode) "SAVE" else "+ CREATE",
                         style = TabularMonospaceStyle.copy(
-                            color = if (inputName.isNotBlank()) TelemetryOrange else TextMutedGray,
+                            color = if (inputName.isNotBlank()) colors.accentText else colors.textSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
@@ -710,10 +686,6 @@ fun CreateOrRenamePlaylistPopupDialog(
     }
 }
 
-/**
- * Hardware confirmation dialog fallback for deleting a track on Android 10 and below
- * or when scoped storage `MediaStore.createDeleteRequest` is not applicable to the URI.
- */
 @Composable
 fun DeleteTrackConfirmationPopupDialog(
     track: AudioTrack?,
@@ -721,6 +693,8 @@ fun DeleteTrackConfirmationPopupDialog(
     onConfirmDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
+
     MechanicalHardwareModalFrame(
         title = "DELETE TRACK",
         onDismiss = onDismiss,
@@ -733,7 +707,7 @@ fun DeleteTrackConfirmationPopupDialog(
             Text(
                 text = track?.title ?: "SELECTED TRACK",
                 style = TabularMonospaceStyle.copy(
-                    color = TelemetryOrange,
+                    color = colors.accentText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
@@ -746,7 +720,7 @@ fun DeleteTrackConfirmationPopupDialog(
             Text(
                 text = "REMOVE THIS AUDIO FILE FROM DEVICE STORAGE AND LIBRARY?",
                 style = TabularMonospaceStyle.copy(
-                    color = TextMutedGray,
+                    color = colors.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     letterSpacing = 0.6.sp
@@ -770,7 +744,7 @@ fun DeleteTrackConfirmationPopupDialog(
                     Text(
                         text = "CANCEL",
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
@@ -789,7 +763,7 @@ fun DeleteTrackConfirmationPopupDialog(
                     Text(
                         text = "DELETE",
                         style = TabularMonospaceStyle.copy(
-                            color = TelemetryOrange,
+                            color = colors.accentText,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
@@ -801,9 +775,6 @@ fun DeleteTrackConfirmationPopupDialog(
     }
 }
 
-/**
- * Library Browser Modal opened by ALL SONGS / ARTIST / ALBUM / TITLE / GENRE top buttons.
- */
 @Composable
 fun LibraryBrowserDialog(
     category: BrowseCategory,
@@ -816,6 +787,7 @@ fun LibraryBrowserDialog(
     onImportAudioFiles: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = LocalVinylColors.current
     val headerTitle = when (category) {
         BrowseCategory.ALL_SONGS -> "ALL SONGS (${tracks.size})"
         BrowseCategory.ARTIST -> "BY ARTIST"
@@ -860,7 +832,7 @@ fun LibraryBrowserDialog(
                     Text(
                         text = "SCAN DEVICE",
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -878,7 +850,7 @@ fun LibraryBrowserDialog(
                     Text(
                         text = "LOAD FILES",
                         style = TabularMonospaceStyle.copy(
-                            color = TelemetryOrange,
+                            color = colors.accentText,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -914,7 +886,8 @@ fun LibraryBrowserDialog(
                             .cachedMechanicalCapBackground(
                                 isPressed = false,
                                 isActive = isCurrent,
-                                cornerRadius = 6.dp
+                                cornerRadius = 6.dp,
+                                colors = colors
                             )
                             .clickable { onSelectTrack(track) }
                             .padding(horizontal = 12.dp),
@@ -925,7 +898,7 @@ fun LibraryBrowserDialog(
                             Text(
                                 text = track.title,
                                 style = TabularMonospaceStyle.copy(
-                                    color = if (isCurrent) TextOffWhite else Color(0xFFC8C8C8),
+                                    color = if (isCurrent) colors.textPrimary else colors.textPrimary.copy(alpha = 0.85f),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
@@ -935,7 +908,7 @@ fun LibraryBrowserDialog(
                             Text(
                                 text = subtitle,
                                 style = TabularMonospaceStyle.copy(
-                                    color = if (isCurrent) TelemetryOrange else TextMutedGray,
+                                    color = if (isCurrent) colors.accentText else colors.textSecondary,
                                     fontSize = 10.sp
                                 ),
                                 maxLines = 1,
@@ -966,7 +939,7 @@ fun LibraryBrowserDialog(
                 Text(
                     text = "CLOSE DECK",
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )

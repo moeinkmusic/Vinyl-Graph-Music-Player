@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -246,6 +247,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val genreListState = LazyListState()
     val playlistsListState = LazyListState()
     val drillDownListState = LazyListState()
+
+    // Hoisted & retained LazyGridState instances for 2-column landscape library views
+    val allSongsGridState = LazyGridState()
+    val artistGridState = LazyGridState()
+    val albumGridState = LazyGridState()
+    val titleGridState = LazyGridState()
+    val genreGridState = LazyGridState()
+    val drillDownGridState = LazyGridState()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -2451,6 +2460,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setLightTheme(isLight: Boolean) {
         prefs.edit().putBoolean(KEY_LIGHT_THEME, isLight).apply()
         _uiState.update { it.copy(isLightTheme = isLight) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                com.example.widget.TurntableWidgetUpdater.updateAllWidgets(getApplication())
+            }
+        }
     }
 
     fun setGaplessPlayback(enabled: Boolean) {

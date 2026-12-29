@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_square_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:padding="2dp">
+
+    <!-- High-DPI rendered light metallic frame, 144x144 RGB_565 album art, LEDs, and mechanical buttons -->
+    <ImageView
+        android:id="@+id/widget_canvas_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_square_desc"
+        android:scaleType="fitCenter" />
+
+    <!-- Interactive hit zones overlaid precisely over the 1:1 Square widget regions -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="100">
+
+        <!-- Upper 66%: Tapping album art or track title/artist opens Main Player Screen -->
+        <FrameLayout
+            android:id="@+id/widget_open_player_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="66"
+            android:background="@android:color/transparent"
+            android:clickable="true"
+            android:contentDescription="@string/app_name"
+            android:focusable="true">
+
+            <!-- Right-column Artist & Title marquee TextViews aligned precisely to the 1:1 canvas -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+
+                <!-- Left spacer covering album art (0%..53.8%) -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="538" />
+
+                <!-- Text column (53.8%..93.8%) -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="400"
+                    android:orientation="vertical"
+                    android:weightSum="100">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="30" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="62"
+                        android:gravity="center_vertical"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/widget_artist_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="marquee"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:fontFamily="monospace"
+                            android:gravity="start|center_vertical"
+                            android:marqueeRepeatLimit="marquee_forever"
+                            android:scrollHorizontally="true"
+                            android:shadowColor="#66FFFFFF"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="1.5"
+                            android:singleLine="true"
+                            android:text="THE CLASH"
+                            android:textColor="#1E1D1B"
+                            android:textSize="11sp"
+                            android:textStyle="bold">
+                            <requestFocus />
+                        </TextView>
+
+                        <TextView
+                            android:id="@+id/widget_title_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="marquee"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:fontFamily="monospace"
+                            android:gravity="start|center_vertical"
+                            android:marqueeRepeatLimit="marquee_forever"
+                            android:scrollHorizontally="true"
+                            android:shadowColor="#66FFFFFF"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="1.5"
+                            android:singleLine="true"
+                            android:text="LONDON CALLING"
+                            android:textColor="#5C5852"
+                            android:textSize="9.5sp"
+                            android:textStyle="normal">
+                            <requestFocus />
+                        </TextView>
+                    </LinearLayout>
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="8" />
+                </LinearLayout>
+
+                <!-- Right margin spacer (93.8%..100%) -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="62" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Lower 34%: Bottom row of 3 tactile mechanical icon buttons (PREV, PLAY/PAUSE, NEXT) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="34"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
+            android:weightSum="100">
+
+            <FrameLayout
+                android:id="@+id/widget_btn_prev"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="28"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Previous track"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/widget_btn_play_pause"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="44"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Play or Pause"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/widget_btn_next"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="28"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Next track"
+                android:focusable="true" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

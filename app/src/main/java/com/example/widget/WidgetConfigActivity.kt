@@ -58,6 +58,7 @@ import com.example.ui.components.LedIndicatorDot
 import com.example.ui.components.MechanicalButton
 import com.example.ui.components.carbonWeaveBackground
 import com.example.ui.theme.LedActiveOrange
+import com.example.ui.theme.LocalVinylColors
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.TabularMonospaceStyle
 import com.example.ui.theme.TelemetryOrange
@@ -96,12 +97,14 @@ class WidgetConfigActivity : ComponentActivity() {
         }
         val initialIsWide = providerInfo?.provider?.className?.contains("Wide", ignoreCase = true) == true
         val initialOpacity = TurntableWidgetRenderer.getWidgetOpacityPercent(this, appWidgetId)
+        val initialIsLightTheme = TurntableWidgetRenderer.isLightThemeEnabled(this)
 
         setContent {
-            MyApplicationTheme {
+            MyApplicationTheme(isLightTheme = initialIsLightTheme) {
                 WidgetConfigScreen(
                     initialOpacityPercent = initialOpacity,
                     initialPreviewWide = initialIsWide,
+                    isLightTheme = initialIsLightTheme,
                     onApplyOpacity = { selectedOpacity ->
                         TurntableWidgetRenderer.setWidgetInstanceOpacityPercent(
                             context = this,
@@ -126,26 +129,30 @@ class WidgetConfigActivity : ComponentActivity() {
 fun WidgetConfigScreen(
     initialOpacityPercent: Int,
     initialPreviewWide: Boolean,
+    isLightTheme: Boolean = false,
     onApplyOpacity: (Int) -> Unit,
     onCancel: () -> Unit
 ) {
     val context = LocalContext.current
+    val colors = LocalVinylColors.current
     var opacityPercent by remember { mutableIntStateOf(initialOpacityPercent.coerceIn(0, 100)) }
     var previewWide by remember { mutableStateOf(initialPreviewWide) }
 
     val snapshot = remember { TurntableWidgetRenderer.loadWidgetPlaybackSnapshot(context) }
-    val previewBitmap = remember(opacityPercent, previewWide, snapshot) {
+    val previewBitmap = remember(opacityPercent, previewWide, snapshot, isLightTheme) {
         if (previewWide) {
             TurntableWidgetRenderer.renderWideWidgetBitmap(
                 context = context,
                 snapshot = snapshot,
-                opacityPercent = opacityPercent
+                opacityPercent = opacityPercent,
+                isLightTheme = isLightTheme
             ).asImageBitmap()
         } else {
             TurntableWidgetRenderer.renderSquareWidgetBitmap(
                 context = context,
                 snapshot = snapshot,
-                opacityPercent = opacityPercent
+                opacityPercent = opacityPercent,
+                isLightTheme = isLightTheme
             ).asImageBitmap()
         }
     }
@@ -153,7 +160,7 @@ fun WidgetConfigScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .carbonWeaveBackground(isLightTheme = false)
+            .carbonWeaveBackground(isLightTheme = isLightTheme)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("widget_config_screen"),
         contentAlignment = Alignment.TopCenter
@@ -174,7 +181,7 @@ fun WidgetConfigScreen(
                 Text(
                     text = "WIDGET CONFIGURATION",
                     style = TabularMonospaceStyle.copy(
-                        color = TextOffWhite,
+                        color = colors.textPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.2.sp
@@ -185,7 +192,7 @@ fun WidgetConfigScreen(
                 Text(
                     text = "HOME SCREEN FACEPLATE TRANSPARENCY",
                     style = TabularMonospaceStyle.copy(
-                        color = TelemetryOrange,
+                        color = if (colors.isLight) colors.accentText else TelemetryOrange,
                         fontSize = 11.sp,
                         letterSpacing = 1.sp
                     ),
@@ -215,7 +222,7 @@ fun WidgetConfigScreen(
                         Text(
                             text = "1:1 SQUARE (2x2)",
                             style = TabularMonospaceStyle.copy(
-                                color = if (!previewWide) TextOffWhite else TextMutedGray,
+                                color = if (!previewWide) colors.textPrimary else colors.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -232,7 +239,7 @@ fun WidgetConfigScreen(
                         Text(
                             text = "2:1 WIDE (4x2)",
                             style = TabularMonospaceStyle.copy(
-                                color = if (previewWide) TextOffWhite else TextMutedGray,
+                                color = if (previewWide) colors.textPrimary else colors.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -248,14 +255,22 @@ fun WidgetConfigScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0xFF1A2430),
-                                    Color(0xFF281E2C),
-                                    Color(0xFF121820)
-                                )
+                                colors = if (colors.isLight) {
+                                    listOf(
+                                        Color(0xFFC5CCD3),
+                                        Color(0xFFD6CEC8),
+                                        Color(0xFFBAC2C9)
+                                    )
+                                } else {
+                                    listOf(
+                                        Color(0xFF1A2430),
+                                        Color(0xFF281E2C),
+                                        Color(0xFF121820)
+                                    )
+                                }
                             )
                         )
-                        .border(1.5.dp, Color(0xFF333333), RoundedCornerShape(14.dp))
+                        .border(1.5.dp, if (colors.isLight) colors.panelBorder else Color(0xFF333333), RoundedCornerShape(14.dp))
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -305,8 +320,8 @@ fun WidgetConfigScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF151515))
-                    .border(1.5.dp, Color(0xFF343434), RoundedCornerShape(12.dp))
+                    .background(if (colors.isLight) colors.panelFlat else Color(0xFF151515))
+                    .border(1.5.dp, if (colors.isLight) colors.panelBorder else Color(0xFF343434), RoundedCornerShape(12.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Row(
@@ -317,7 +332,7 @@ fun WidgetConfigScreen(
                     Text(
                         text = "WIDGET OPACITY",
                         style = TabularMonospaceStyle.copy(
-                            color = TextOffWhite,
+                            color = colors.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp
@@ -331,7 +346,7 @@ fun WidgetConfigScreen(
                     Text(
                         text = modeLabel,
                         style = TabularMonospaceStyle.copy(
-                            color = TelemetryOrange,
+                            color = if (colors.isLight) colors.accentText else TelemetryOrange,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
@@ -368,7 +383,11 @@ fun WidgetConfigScreen(
                             Text(
                                 text = "$preset%",
                                 style = TabularMonospaceStyle.copy(
-                                    color = if (opacityPercent == preset) TelemetryOrange else TextOffWhite,
+                                    color = if (opacityPercent == preset) {
+                                        if (colors.isLight) colors.accentText else TelemetryOrange
+                                    } else {
+                                        colors.textPrimary
+                                    },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -394,7 +413,7 @@ fun WidgetConfigScreen(
                     Text(
                         text = "CANCEL",
                         style = TabularMonospaceStyle.copy(
-                            color = TextMutedGray,
+                            color = colors.textSecondary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
@@ -418,7 +437,7 @@ fun WidgetConfigScreen(
                         Text(
                             text = "APPLY",
                             style = TabularMonospaceStyle.copy(
-                                color = TextOffWhite,
+                                color = colors.textPrimary,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.2.sp
@@ -443,6 +462,7 @@ fun MechanicalOpacityHorizontalFader(
     testTagName: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
     val clamped = opacityPercent.coerceIn(0, 100)
     val fraction = clamped / 100f
@@ -496,7 +516,11 @@ fun MechanicalOpacityHorizontalFader(
                 val tx = trackLeft + trackW * (i.toFloat() / (tickCount - 1))
                 val isMajor = i % 5 == 0
                 val tickLen = if (isMajor) 4.5.dp.toPx() else 2.8.dp.toPx()
-                val tickColor = if (isMajor) TelemetryOrange.copy(alpha = 0.7f) else Color(0xFF4A4A4A)
+                val tickColor = if (isMajor) {
+                    (if (colors.isLight) colors.accentText else TelemetryOrange).copy(alpha = 0.78f)
+                } else {
+                    if (colors.isLight) colors.textSecondary.copy(alpha = 0.55f) else Color(0xFF4A4A4A)
+                }
                 drawLine(
                     color = tickColor,
                     start = Offset(tx, cy - 10.dp.toPx()),
@@ -508,17 +532,25 @@ fun MechanicalOpacityHorizontalFader(
             // Recessed horizontal track slot
             val slotH = 7.dp.toPx()
             drawRoundRect(
-                color = Color(0xFF0A0A0A),
+                color = if (colors.isLight) colors.wellFill else Color(0xFF0A0A0A),
                 topLeft = Offset(trackLeft, cy - slotH / 2f),
                 size = Size(trackW, slotH),
                 cornerRadius = CornerRadius(slotH / 2f)
             )
+            if (colors.isLight) {
+                drawRoundRect(
+                    color = colors.wellInnerShadow,
+                    topLeft = Offset(trackLeft, cy - slotH / 2f),
+                    size = Size(trackW, 1.5.dp.toPx()),
+                    cornerRadius = CornerRadius(slotH / 2f)
+                )
+            }
 
             // Active orange fill inside track up to fader thumb
             val thumbCenterX = trackLeft + trackW * fraction
             if (thumbCenterX > trackLeft + 2f) {
                 drawRoundRect(
-                    color = TelemetryOrange.copy(alpha = 0.45f),
+                    color = TelemetryOrange.copy(alpha = if (colors.isLight) 0.78f else 0.45f),
                     topLeft = Offset(trackLeft + 1.dp.toPx(), cy - slotH / 2f + 1.5.dp.toPx()),
                     size = Size((thumbCenterX - trackLeft).coerceAtLeast(2f), slotH - 3.dp.toPx()),
                     cornerRadius = CornerRadius(slotH / 2f)
@@ -533,19 +565,28 @@ fun MechanicalOpacityHorizontalFader(
             val capCorner = CornerRadius(4.5.dp.toPx())
 
             drawRoundRect(
-                color = Color.Black.copy(alpha = 0.65f),
+                color = if (colors.isLight) Color(0x38000000) else Color.Black.copy(alpha = 0.65f),
                 topLeft = Offset(capLeft + 1.dp.toPx(), capTop + 1.5.dp.toPx()),
                 size = Size(capW, capH),
                 cornerRadius = capCorner
             )
             drawRoundRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xFF444444),
-                        Color(0xFF6E6E6E),
-                        Color(0xFF555555),
-                        Color(0xFF3B3B3B)
-                    ),
+                    colors = if (colors.isLight) {
+                        listOf(
+                            Color(0xFFC9C4BA),
+                            Color(0xFFF2F0EA),
+                            Color(0xFFE0DCD4),
+                            Color(0xFFC2BDB3)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFF444444),
+                            Color(0xFF6E6E6E),
+                            Color(0xFF555555),
+                            Color(0xFF3B3B3B)
+                        )
+                    },
                     startX = capLeft,
                     endX = capLeft + capW
                 ),
@@ -583,24 +624,25 @@ fun MechanicalOpacityHorizontalFader(
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            val labelColor = if (colors.isLight) colors.textSecondary else TextMutedGray
             Text(
                 text = "0% TRANSPARENT",
                 style = TabularMonospaceStyle.copy(
-                    color = TextMutedGray,
+                    color = labelColor,
                     fontSize = 9.5.sp
                 )
             )
             Text(
                 text = "50%",
                 style = TabularMonospaceStyle.copy(
-                    color = TextMutedGray,
+                    color = labelColor,
                     fontSize = 9.5.sp
                 )
             )
             Text(
                 text = "100% SOLID",
                 style = TabularMonospaceStyle.copy(
-                    color = TextMutedGray,
+                    color = labelColor,
                     fontSize = 9.5.sp
                 )
             )

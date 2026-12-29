@@ -42,6 +42,7 @@ object TurntableWidgetRenderer {
 
     private const val PREFS_NAME = "turntable_hardware_prefs"
     const val KEY_WIDGET_OPACITY_PERCENT = "widget_opacity_percent"
+    const val KEY_LIGHT_THEME = "is_light_theme"
     private const val KEY_WIDGET_OPACITY_INSTANCE_PREFIX = "widget_opacity_instance_"
 
     private const val KEY_WIDGET_ARTIST = "widget_snapshot_artist"
@@ -67,6 +68,11 @@ object TurntableWidgetRenderer {
         override fun sizeOf(key: String, value: Bitmap): Int {
             return value.allocationByteCount.coerceAtLeast(1)
         }
+    }
+
+    fun isLightThemeEnabled(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_LIGHT_THEME, false)
     }
 
     fun getGlobalWidgetOpacityPercent(context: Context): Int {
@@ -300,7 +306,8 @@ object TurntableWidgetRenderer {
         context: Context,
         snapshot: WidgetPlaybackSnapshot,
         opacityPercent: Int,
-        includeMetadataText: Boolean = true
+        includeMetadataText: Boolean = true,
+        isLightTheme: Boolean = false
     ): Bitmap {
         val w = 420
         val h = 420
@@ -313,7 +320,8 @@ object TurntableWidgetRenderer {
             width = w.toFloat(),
             height = h.toFloat(),
             cornerRadius = 38f,
-            alphaFraction = alphaFrac
+            alphaFraction = alphaFrac,
+            isLightTheme = isLightTheme
         )
 
         // Top-left glowing orange status LED (lit when playing)
@@ -322,15 +330,16 @@ object TurntableWidgetRenderer {
             cx = 64f,
             cy = 54f,
             radius = 9f,
-            isActive = snapshot.isPlaying
+            isActive = snapshot.isPlaying,
+            isLightTheme = isLightTheme
         )
 
         // Left Square Album Cover Thumbnail (144x144 RGB_565 inside metallic bezel)
         val artBmp = loadWidgetAlbumArt144(context, snapshot)
         val artRect = RectF(38f, 84f, 210f, 256f)
-        drawAlbumCoverWithMetallicBezel(canvas, artBmp, artRect)
+        drawAlbumCoverWithMetallicBezel(canvas, artBmp, artRect, isLightTheme = isLightTheme)
 
-        // Right side: Artist Name (bold off-white) and Track Title (muted gray)
+        // Right side: Artist Name and Track Title
         // Omitted when rendered for Home Screen RemoteViews so native marquee TextViews handle text
         if (includeMetadataText) {
             val textLeft = 226f
@@ -338,10 +347,15 @@ object TurntableWidgetRenderer {
 
             val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                color = Color.rgb(244, 234, 214)
+                color = if (isLightTheme) Color.rgb(30, 29, 27) else Color.rgb(244, 234, 214)
                 textSize = 27f
                 letterSpacing = 0.04f
-                setShadowLayer(4f, 0f, 2f, Color.argb(180, 0, 0, 0))
+                setShadowLayer(
+                    if (isLightTheme) 2f else 4f,
+                    0f,
+                    if (isLightTheme) 1f else 2f,
+                    if (isLightTheme) Color.argb(102, 255, 255, 255) else Color.argb(180, 0, 0, 0)
+                )
             }
             val ellipsizedArtist = TextUtils.ellipsize(
                 snapshot.artist.uppercase(Locale.US),
@@ -353,10 +367,15 @@ object TurntableWidgetRenderer {
 
             val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-                color = Color.rgb(160, 164, 168)
+                color = if (isLightTheme) Color.rgb(92, 88, 82) else Color.rgb(160, 164, 168)
                 textSize = 23f
                 letterSpacing = 0.03f
-                setShadowLayer(4f, 0f, 2f, Color.argb(180, 0, 0, 0))
+                setShadowLayer(
+                    if (isLightTheme) 2f else 4f,
+                    0f,
+                    if (isLightTheme) 1f else 2f,
+                    if (isLightTheme) Color.argb(102, 255, 255, 255) else Color.argb(180, 0, 0, 0)
+                )
             }
             drawTwoLineMonospaceText(
                 canvas = canvas,
@@ -380,18 +399,18 @@ object TurntableWidgetRenderer {
         val nextRect = RectF(294f, btnTop, 382f, btnBottom)
 
         // Glowing orange LED dots above each of the 3 mechanical transport buttons
-        drawStatusLed(canvas, prevRect.centerX(), ledY, 4.5f, isActive = true)
-        drawStatusLed(canvas, playPauseRect.centerX(), ledY, 4.5f, isActive = snapshot.isPlaying)
-        drawStatusLed(canvas, nextRect.centerX(), ledY, 4.5f, isActive = true)
+        drawStatusLed(canvas, prevRect.centerX(), ledY, 4.5f, isActive = true, isLightTheme = isLightTheme)
+        drawStatusLed(canvas, playPauseRect.centerX(), ledY, 4.5f, isActive = snapshot.isPlaying, isLightTheme = isLightTheme)
+        drawStatusLed(canvas, nextRect.centerX(), ledY, 4.5f, isActive = true, isLightTheme = isLightTheme)
 
-        drawMechanicalButtonCap(canvas, prevRect, cornerRadius = 16f, isHighlighted = false)
-        drawPrevVectorIcon(canvas, prevRect)
+        drawMechanicalButtonCap(canvas, prevRect, cornerRadius = 16f, isHighlighted = false, isLightTheme = isLightTheme)
+        drawPrevVectorIcon(canvas, prevRect, isLightTheme = isLightTheme)
 
-        drawMechanicalButtonCap(canvas, playPauseRect, cornerRadius = 16f, isHighlighted = snapshot.isPlaying)
-        drawCombinedPlayPauseVectorIcon(canvas, playPauseRect, isPlaying = snapshot.isPlaying)
+        drawMechanicalButtonCap(canvas, playPauseRect, cornerRadius = 16f, isHighlighted = snapshot.isPlaying, isLightTheme = isLightTheme)
+        drawCombinedPlayPauseVectorIcon(canvas, playPauseRect, isPlaying = snapshot.isPlaying, isLightTheme = isLightTheme)
 
-        drawMechanicalButtonCap(canvas, nextRect, cornerRadius = 16f, isHighlighted = false)
-        drawNextVectorIcon(canvas, nextRect)
+        drawMechanicalButtonCap(canvas, nextRect, cornerRadius = 16f, isHighlighted = false, isLightTheme = isLightTheme)
+        drawNextVectorIcon(canvas, nextRect, isLightTheme = isLightTheme)
 
         return outBmp
     }
@@ -413,7 +432,8 @@ object TurntableWidgetRenderer {
         snapshot: WidgetPlaybackSnapshot,
         opacityPercent: Int,
         includeMetadataText: Boolean = true,
-        includeSeekBar: Boolean = true
+        includeSeekBar: Boolean = true,
+        isLightTheme: Boolean = false
     ): Bitmap {
         val w = 640
         val h = 320
@@ -426,7 +446,8 @@ object TurntableWidgetRenderer {
             width = w.toFloat(),
             height = h.toFloat(),
             cornerRadius = 32f,
-            alphaFraction = alphaFrac
+            alphaFraction = alphaFrac,
+            isLightTheme = isLightTheme
         )
 
         // Left section: Square Album Cover + Static Vector Vinyl Disc peeking out from its right edge
@@ -442,9 +463,9 @@ object TurntableWidgetRenderer {
         )
 
         val artBmp = loadWidgetAlbumArt144(context, snapshot)
-        drawAlbumCoverWithMetallicBezel(canvas, artBmp, artRect)
+        drawAlbumCoverWithMetallicBezel(canvas, artBmp, artRect, isLightTheme = isLightTheme)
 
-        // Right upper section: Artist Name (bold off-white), Track Title (muted orange), Segmented LED bar
+        // Right upper section: Artist Name, Track Title, Segmented LED bar
         val rightColLeft = 252f
         val rightColMaxWidth = (w - rightColLeft - 32f).coerceAtLeast(120f)
 
@@ -452,10 +473,15 @@ object TurntableWidgetRenderer {
         if (includeMetadataText) {
             val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                color = Color.rgb(245, 236, 218)
+                color = if (isLightTheme) Color.rgb(30, 29, 27) else Color.rgb(245, 236, 218)
                 textSize = 27f
                 letterSpacing = 0.04f
-                setShadowLayer(4f, 0f, 2f, Color.argb(180, 0, 0, 0))
+                setShadowLayer(
+                    if (isLightTheme) 2f else 4f,
+                    0f,
+                    if (isLightTheme) 1f else 2f,
+                    if (isLightTheme) Color.argb(102, 255, 255, 255) else Color.argb(180, 0, 0, 0)
+                )
             }
             val ellipsizedArtist = TextUtils.ellipsize(
                 snapshot.artist.uppercase(Locale.US),
@@ -467,10 +493,15 @@ object TurntableWidgetRenderer {
 
             val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-                color = Color.rgb(230, 134, 62)
+                color = if (isLightTheme) Color.rgb(217, 85, 10) else Color.rgb(230, 134, 62)
                 textSize = 21.5f
                 letterSpacing = 0.03f
-                setShadowLayer(4f, 0f, 2f, Color.argb(180, 0, 0, 0))
+                setShadowLayer(
+                    if (isLightTheme) 2f else 4f,
+                    0f,
+                    if (isLightTheme) 1f else 2f,
+                    if (isLightTheme) Color.argb(102, 255, 255, 255) else Color.argb(180, 0, 0, 0)
+                )
             }
             val displayTitle = if (snapshot.album.contains("REMASTERED", ignoreCase = true) &&
                 !snapshot.title.contains("REMASTERED", ignoreCase = true)
@@ -496,7 +527,8 @@ object TurntableWidgetRenderer {
             drawSegmentedLedProgressBar(
                 canvas = canvas,
                 rect = progressRect,
-                progressFraction = snapshot.progressFraction
+                progressFraction = snapshot.progressFraction,
+                isLightTheme = isLightTheme
             )
         }
 
@@ -509,41 +541,52 @@ object TurntableWidgetRenderer {
         val playPauseRect = RectF(150f, btnTop, 376f, btnBottom)
         val nextRect = RectF(392f, btnTop, 492f, btnBottom)
 
-        drawMechanicalButtonCap(canvas, prevRect, cornerRadius = 13f, isHighlighted = false)
-        drawPrevVectorIcon(canvas, prevRect)
+        drawMechanicalButtonCap(canvas, prevRect, cornerRadius = 13f, isHighlighted = false, isLightTheme = isLightTheme)
+        drawPrevVectorIcon(canvas, prevRect, isLightTheme = isLightTheme)
 
-        drawMechanicalButtonCap(canvas, playPauseRect, cornerRadius = 13f, isHighlighted = snapshot.isPlaying)
-        drawCombinedPlayPauseVectorIcon(canvas, playPauseRect, isPlaying = snapshot.isPlaying)
+        drawMechanicalButtonCap(canvas, playPauseRect, cornerRadius = 13f, isHighlighted = snapshot.isPlaying, isLightTheme = isLightTheme)
+        drawCombinedPlayPauseVectorIcon(canvas, playPauseRect, isPlaying = snapshot.isPlaying, isLightTheme = isLightTheme)
 
-        drawMechanicalButtonCap(canvas, nextRect, cornerRadius = 13f, isHighlighted = false)
-        drawNextVectorIcon(canvas, nextRect)
+        drawMechanicalButtonCap(canvas, nextRect, cornerRadius = 13f, isHighlighted = false, isLightTheme = isLightTheme)
+        drawNextVectorIcon(canvas, nextRect, isLightTheme = isLightTheme)
 
         // Right-side REPEAT label + mechanical slide toggle switch with orange LED
         val repeatActive = snapshot.repeatOption != RepeatOption.DONT_REPEAT
         val repeatLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-            color = Color.rgb(228, 136, 68)
+            color = if (isLightTheme) Color.rgb(217, 85, 10) else Color.rgb(228, 136, 68)
             textSize = 18.5f
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.05f
-            setShadowLayer(3f, 0f, 1.5f, Color.argb(180, 0, 0, 0))
+            setShadowLayer(
+                if (isLightTheme) 1.5f else 3f,
+                0f,
+                if (isLightTheme) 1f else 1.5f,
+                if (isLightTheme) Color.argb(102, 255, 255, 255) else Color.argb(180, 0, 0, 0)
+            )
         }
         val repeatSwitchRect = RectF(518f, 224f, 594f, 260f)
         canvas.drawText("REPEAT", repeatSwitchRect.centerX(), 208f, repeatLabelPaint)
         drawRepeatSlideToggleSwitch(
             canvas = canvas,
             rect = repeatSwitchRect,
-            isRepeatActive = repeatActive
+            isRepeatActive = repeatActive,
+            isLightTheme = isLightTheme
         )
 
         // Tiny bottom-right technical telemetry: "44100Hz | 320kbps"
         val telemetryPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-            color = Color.rgb(218, 134, 72)
+            color = if (isLightTheme) Color.rgb(217, 85, 10) else Color.rgb(218, 134, 72)
             textSize = 14.5f
             textAlign = Paint.Align.RIGHT
             letterSpacing = 0.03f
-            setShadowLayer(3f, 0f, 1.5f, Color.argb(190, 0, 0, 0))
+            setShadowLayer(
+                if (isLightTheme) 1.5f else 3f,
+                0f,
+                if (isLightTheme) 1f else 1.5f,
+                if (isLightTheme) Color.argb(102, 255, 255, 255) else Color.argb(190, 0, 0, 0)
+            )
         }
         val telemetryText = "${snapshot.sampleRateText} | ${snapshot.bitrateText}"
         canvas.drawText(telemetryText, w - 38f, h - 22f, telemetryPaint)
@@ -556,7 +599,10 @@ object TurntableWidgetRenderer {
      * Wide widget so `AppWidgetManager.partiallyUpdateAppWidget` can update live progress at 1 Hz
      * without redrawing the album art, hardware frame, or transport buttons.
      */
-    fun renderWideSeekBarBitmap(progressFraction: Float): Bitmap {
+    fun renderWideSeekBarBitmap(
+        progressFraction: Float,
+        isLightTheme: Boolean = false
+    ): Bitmap {
         val barW = 354
         val barH = 20
         val outBmp = Bitmap.createBitmap(barW, barH, Bitmap.Config.ARGB_8888)
@@ -564,7 +610,8 @@ object TurntableWidgetRenderer {
         drawSegmentedLedProgressBar(
             canvas = canvas,
             rect = RectF(0f, 0f, barW.toFloat(), barH.toFloat()),
-            progressFraction = progressFraction.coerceIn(0.02f, 1f)
+            progressFraction = progressFraction.coerceIn(0.02f, 1f),
+            isLightTheme = isLightTheme
         )
         return outBmp
     }
@@ -574,7 +621,8 @@ object TurntableWidgetRenderer {
         width: Float,
         height: Float,
         cornerRadius: Float,
-        alphaFraction: Float
+        alphaFraction: Float,
+        isLightTheme: Boolean = false
     ) {
         if (alphaFraction <= 0.005f) {
             // 0% Opacity: 100% transparent background — floating controls, art, text & LEDs over wallpaper
@@ -588,11 +636,19 @@ object TurntableWidgetRenderer {
         // Outer metallic casing fill
         paint.shader = LinearGradient(
             0f, 0f, 0f, height,
-            intArrayOf(
-                Color.argb(alphaInt, 62, 62, 64),
-                Color.argb(alphaInt, 34, 34, 36),
-                Color.argb(alphaInt, 20, 20, 22)
-            ),
+            if (isLightTheme) {
+                intArrayOf(
+                    Color.argb(alphaInt, 227, 224, 216),
+                    Color.argb(alphaInt, 216, 212, 204),
+                    Color.argb(alphaInt, 203, 198, 188)
+                )
+            } else {
+                intArrayOf(
+                    Color.argb(alphaInt, 62, 62, 64),
+                    Color.argb(alphaInt, 34, 34, 36),
+                    Color.argb(alphaInt, 20, 20, 22)
+                )
+            },
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -602,10 +658,14 @@ object TurntableWidgetRenderer {
         // Outer specular rim stroke
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2.5f
-        paint.color = Color.argb((alphaInt * 0.85f).roundToInt(), 110, 110, 114)
+        paint.color = if (isLightTheme) {
+            Color.argb((alphaInt * 0.90f).roundToInt(), 176, 170, 160)
+        } else {
+            Color.argb((alphaInt * 0.85f).roundToInt(), 110, 110, 114)
+        }
         canvas.drawRoundRect(outerRect, cornerRadius, cornerRadius, paint)
 
-        // Recessed dark channel groove
+        // Recessed channel groove
         val grooveInset = 11f
         val grooveRect = RectF(
             grooveInset,
@@ -618,11 +678,19 @@ object TurntableWidgetRenderer {
         paint.style = Paint.Style.FILL
         paint.shader = LinearGradient(
             0f, grooveRect.top, width, grooveRect.bottom,
-            intArrayOf(
-                Color.argb(alphaInt, 56, 56, 58),
-                Color.argb(alphaInt, 38, 38, 40),
-                Color.argb(alphaInt, 24, 24, 26)
-            ),
+            if (isLightTheme) {
+                intArrayOf(
+                    Color.argb(alphaInt, 226, 223, 216),
+                    Color.argb(alphaInt, 216, 212, 204),
+                    Color.argb(alphaInt, 200, 195, 185)
+                )
+            } else {
+                intArrayOf(
+                    Color.argb(alphaInt, 56, 56, 58),
+                    Color.argb(alphaInt, 38, 38, 40),
+                    Color.argb(alphaInt, 24, 24, 26)
+                )
+            },
             floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -632,7 +700,11 @@ object TurntableWidgetRenderer {
         // Subtle inner groove shadow + highlight border
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 3f
-        paint.color = Color.argb(alphaInt, 14, 14, 15)
+        paint.color = if (isLightTheme) {
+            Color.argb(alphaInt, 158, 153, 143)
+        } else {
+            Color.argb(alphaInt, 14, 14, 15)
+        }
         canvas.drawRoundRect(grooveRect, innerCorner, innerCorner, paint)
 
         val innerHighlightRect = RectF(
@@ -642,16 +714,20 @@ object TurntableWidgetRenderer {
             grooveRect.bottom - 2f
         )
         paint.strokeWidth = 1.2f
-        paint.color = Color.argb((alphaInt * 0.55f).roundToInt(), 96, 96, 100)
+        paint.color = if (isLightTheme) {
+            Color.argb((alphaInt * 0.85f).roundToInt(), 247, 245, 240)
+        } else {
+            Color.argb((alphaInt * 0.55f).roundToInt(), 96, 96, 100)
+        }
         canvas.drawRoundRect(innerHighlightRect, innerCorner - 1.5f, innerCorner - 1.5f, paint)
         paint.style = Paint.Style.FILL
 
         // 4 Corner Metallic Rivets
         val rivetOffset = 25f
-        drawCornerRivet(canvas, rivetOffset, rivetOffset, 5.5f, alphaInt)
-        drawCornerRivet(canvas, width - rivetOffset, rivetOffset, 5.5f, alphaInt)
-        drawCornerRivet(canvas, rivetOffset, height - rivetOffset, 5.5f, alphaInt)
-        drawCornerRivet(canvas, width - rivetOffset, height - rivetOffset, 5.5f, alphaInt)
+        drawCornerRivet(canvas, rivetOffset, rivetOffset, 5.5f, alphaInt, isLightTheme)
+        drawCornerRivet(canvas, width - rivetOffset, rivetOffset, 5.5f, alphaInt, isLightTheme)
+        drawCornerRivet(canvas, rivetOffset, height - rivetOffset, 5.5f, alphaInt, isLightTheme)
+        drawCornerRivet(canvas, width - rivetOffset, height - rivetOffset, 5.5f, alphaInt, isLightTheme)
     }
 
     private fun drawCornerRivet(
@@ -659,27 +735,43 @@ object TurntableWidgetRenderer {
         cx: Float,
         cy: Float,
         radius: Float,
-        alphaInt: Int
+        alphaInt: Int,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = Color.argb(alphaInt, 16, 16, 18)
+        paint.color = if (isLightTheme) {
+            Color.argb(alphaInt, 143, 138, 128)
+        } else {
+            Color.argb(alphaInt, 16, 16, 18)
+        }
         canvas.drawCircle(cx, cy, radius * 1.2f, paint)
 
         paint.shader = RadialGradient(
             cx - radius * 0.25f,
             cy - radius * 0.25f,
             radius,
-            intArrayOf(
-                Color.argb(alphaInt, 110, 110, 114),
-                Color.argb(alphaInt, 42, 42, 44)
-            ),
+            if (isLightTheme) {
+                intArrayOf(
+                    Color.argb(alphaInt, 223, 220, 213),
+                    Color.argb(alphaInt, 143, 138, 128)
+                )
+            } else {
+                intArrayOf(
+                    Color.argb(alphaInt, 110, 110, 114),
+                    Color.argb(alphaInt, 42, 42, 44)
+                )
+            },
             null,
             Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy, radius * 0.9f, paint)
         paint.shader = null
 
-        paint.color = Color.argb(alphaInt, 22, 22, 24)
+        paint.color = if (isLightTheme) {
+            Color.argb(alphaInt, 110, 106, 99)
+        } else {
+            Color.argb(alphaInt, 22, 22, 24)
+        }
         paint.strokeWidth = 1.6f
         canvas.drawLine(
             cx - radius * 0.5f,
@@ -695,7 +787,8 @@ object TurntableWidgetRenderer {
         cx: Float,
         cy: Float,
         radius: Float,
-        isActive: Boolean
+        isActive: Boolean,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         if (isActive) {
@@ -716,11 +809,15 @@ object TurntableWidgetRenderer {
         }
 
         // Recessed socket bezel
-        paint.color = Color.rgb(22, 22, 24)
+        paint.color = if (isLightTheme) Color.rgb(158, 153, 143) else Color.rgb(22, 22, 24)
         canvas.drawCircle(cx, cy, radius * 1.28f, paint)
 
         // Core LED lens
-        paint.color = if (isActive) Color.rgb(255, 136, 42) else Color.rgb(54, 42, 34)
+        paint.color = when {
+            isActive -> Color.rgb(255, 136, 42)
+            isLightTheme -> Color.rgb(186, 181, 172)
+            else -> Color.rgb(54, 42, 34)
+        }
         canvas.drawCircle(cx, cy, radius, paint)
 
         if (isActive) {
@@ -732,24 +829,33 @@ object TurntableWidgetRenderer {
     private fun drawAlbumCoverWithMetallicBezel(
         canvas: Canvas,
         artBitmap: Bitmap,
-        rect: RectF
+        rect: RectF,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val corner = 16f
 
         // Drop shadow behind sleeve frame
         val shadowRect = RectF(rect.left + 2f, rect.top + 4f, rect.right + 4f, rect.bottom + 6f)
-        paint.color = Color.argb(155, 0, 0, 0)
+        paint.color = if (isLightTheme) Color.argb(64, 0, 0, 0) else Color.argb(155, 0, 0, 0)
         canvas.drawRoundRect(shadowRect, corner, corner, paint)
 
         // Metallic outer bezel
         paint.shader = LinearGradient(
             rect.left, rect.top, rect.right, rect.bottom,
-            intArrayOf(
-                Color.rgb(92, 92, 96),
-                Color.rgb(42, 42, 45),
-                Color.rgb(24, 24, 26)
-            ),
+            if (isLightTheme) {
+                intArrayOf(
+                    Color.rgb(242, 240, 234),
+                    Color.rgb(202, 197, 188),
+                    Color.rgb(168, 162, 152)
+                )
+            } else {
+                intArrayOf(
+                    Color.rgb(92, 92, 96),
+                    Color.rgb(42, 42, 45),
+                    Color.rgb(24, 24, 26)
+                )
+            },
             null,
             Shader.TileMode.CLAMP
         )
@@ -776,7 +882,7 @@ object TurntableWidgetRenderer {
         // Inner bevel border
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1.5f
-        paint.color = Color.argb(110, 255, 255, 255)
+        paint.color = if (isLightTheme) Color.argb(175, 255, 255, 255) else Color.argb(110, 255, 255, 255)
         canvas.drawRoundRect(innerRect, corner - 3f, corner - 3f, paint)
     }
 
@@ -857,16 +963,17 @@ object TurntableWidgetRenderer {
     private fun drawSegmentedLedProgressBar(
         canvas: Canvas,
         rect: RectF,
-        progressFraction: Float
+        progressFraction: Float,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val pillCorner = rect.height() / 2f
 
         // Outer metallic rim
-        paint.color = Color.rgb(64, 64, 68)
+        paint.color = if (isLightTheme) Color.rgb(166, 161, 152) else Color.rgb(64, 64, 68)
         canvas.drawRoundRect(rect, pillCorner, pillCorner, paint)
 
-        // Recessed dark inner slot
+        // Recessed inner slot
         val inset = 2.5f
         val innerRect = RectF(
             rect.left + inset,
@@ -875,7 +982,7 @@ object TurntableWidgetRenderer {
             rect.bottom - inset
         )
         val innerCorner = innerRect.height() / 2f
-        paint.color = Color.rgb(17, 17, 19)
+        paint.color = if (isLightTheme) Color.rgb(194, 189, 179) else Color.rgb(17, 17, 19)
         canvas.drawRoundRect(innerRect, innerCorner, innerCorner, paint)
 
         val segmentCount = 34
@@ -911,11 +1018,11 @@ object TurntableWidgetRenderer {
                 )
                 canvas.drawCircle(segRect.centerX(), segRect.centerY(), 12f, paint)
                 paint.shader = null
-                paint.color = Color.rgb(255, 185, 95)
+                paint.color = if (isLightTheme) Color.rgb(255, 138, 44) else Color.rgb(255, 185, 95)
             } else if (isLit) {
-                paint.color = Color.rgb(236, 124, 42)
+                paint.color = if (isLightTheme) Color.rgb(255, 107, 26) else Color.rgb(236, 124, 42)
             } else {
-                paint.color = Color.rgb(34, 32, 30)
+                paint.color = if (isLightTheme) Color.rgb(172, 167, 158) else Color.rgb(34, 32, 30)
             }
             canvas.drawRoundRect(segRect, 1.5f, 1.5f, paint)
         }
@@ -925,7 +1032,8 @@ object TurntableWidgetRenderer {
         canvas: Canvas,
         rect: RectF,
         cornerRadius: Float,
-        isHighlighted: Boolean
+        isHighlighted: Boolean,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -936,17 +1044,33 @@ object TurntableWidgetRenderer {
             rect.right + 2.5f,
             rect.bottom + 3.5f
         )
-        paint.color = Color.rgb(15, 15, 17)
+        paint.color = if (isLightTheme) Color.rgb(158, 153, 143) else Color.rgb(15, 15, 17)
         canvas.drawRoundRect(socketRect, cornerRadius + 2.5f, cornerRadius + 2.5f, paint)
 
         // Brushed metallic cap vertical gradient
         paint.shader = LinearGradient(
             rect.left, rect.top, rect.left, rect.bottom,
-            intArrayOf(
-                if (isHighlighted) Color.rgb(78, 76, 74) else Color.rgb(70, 70, 72),
-                Color.rgb(50, 50, 52),
-                Color.rgb(34, 34, 36)
-            ),
+            if (isLightTheme) {
+                if (isHighlighted) {
+                    intArrayOf(
+                        Color.rgb(245, 232, 222),
+                        Color.rgb(235, 218, 204),
+                        Color.rgb(220, 202, 188)
+                    )
+                } else {
+                    intArrayOf(
+                        Color.rgb(242, 240, 234),
+                        Color.rgb(232, 229, 222),
+                        Color.rgb(212, 207, 198)
+                    )
+                }
+            } else {
+                intArrayOf(
+                    if (isHighlighted) Color.rgb(78, 76, 74) else Color.rgb(70, 70, 72),
+                    Color.rgb(50, 50, 52),
+                    Color.rgb(34, 34, 36)
+                )
+            },
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -956,10 +1080,11 @@ object TurntableWidgetRenderer {
         // Top inner specular highlight bevel
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1.6f
-        paint.color = if (isHighlighted) {
-            Color.argb(175, 255, 175, 110)
-        } else {
-            Color.argb(135, 140, 140, 146)
+        paint.color = when {
+            isLightTheme && isHighlighted -> Color.argb(195, 217, 85, 10)
+            isLightTheme -> Color.argb(215, 255, 255, 255)
+            isHighlighted -> Color.argb(175, 255, 175, 110)
+            else -> Color.argb(135, 140, 140, 146)
         }
         val bevelRect = RectF(
             rect.left + 1.5f,
@@ -971,9 +1096,13 @@ object TurntableWidgetRenderer {
         paint.style = Paint.Style.FILL
     }
 
-    private fun drawPrevVectorIcon(canvas: Canvas, btnRect: RectF) {
+    private fun drawPrevVectorIcon(
+        canvas: Canvas,
+        btnRect: RectF,
+        isLightTheme: Boolean = false
+    ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(228, 134, 62)
+            color = if (isLightTheme) Color.rgb(30, 29, 27) else Color.rgb(228, 134, 62)
             style = Paint.Style.FILL
         }
         val cx = btnRect.centerX()
@@ -1004,9 +1133,13 @@ object TurntableWidgetRenderer {
         canvas.drawPath(tri2, paint)
     }
 
-    private fun drawNextVectorIcon(canvas: Canvas, btnRect: RectF) {
+    private fun drawNextVectorIcon(
+        canvas: Canvas,
+        btnRect: RectF,
+        isLightTheme: Boolean = false
+    ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(228, 134, 62)
+            color = if (isLightTheme) Color.rgb(30, 29, 27) else Color.rgb(228, 134, 62)
             style = Paint.Style.FILL
         }
         val cx = btnRect.centerX()
@@ -1040,10 +1173,16 @@ object TurntableWidgetRenderer {
     private fun drawCombinedPlayPauseVectorIcon(
         canvas: Canvas,
         btnRect: RectF,
-        isPlaying: Boolean
+        isPlaying: Boolean,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isPlaying) Color.rgb(248, 146, 64) else Color.rgb(228, 134, 62)
+            color = when {
+                isLightTheme && isPlaying -> Color.rgb(217, 85, 10)
+                isLightTheme -> Color.rgb(30, 29, 27)
+                isPlaying -> Color.rgb(248, 146, 64)
+                else -> Color.rgb(228, 134, 62)
+            }
             style = Paint.Style.FILL
         }
         val cx = btnRect.centerX()
@@ -1074,7 +1213,8 @@ object TurntableWidgetRenderer {
     private fun drawRepeatSlideToggleSwitch(
         canvas: Canvas,
         rect: RectF,
-        isRepeatActive: Boolean
+        isRepeatActive: Boolean,
+        isLightTheme: Boolean = false
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val corner = rect.height() / 2f
@@ -1082,7 +1222,11 @@ object TurntableWidgetRenderer {
         // Outer metallic switch bezel
         paint.shader = LinearGradient(
             rect.left, rect.top, rect.left, rect.bottom,
-            intArrayOf(Color.rgb(74, 74, 78), Color.rgb(30, 30, 32)),
+            if (isLightTheme) {
+                intArrayOf(Color.rgb(242, 240, 234), Color.rgb(168, 162, 152))
+            } else {
+                intArrayOf(Color.rgb(74, 74, 78), Color.rgb(30, 30, 32))
+            },
             null,
             Shader.TileMode.CLAMP
         )
@@ -1097,7 +1241,7 @@ object TurntableWidgetRenderer {
             rect.bottom - inset
         )
         val innerCorner = innerRect.height() / 2f
-        paint.color = Color.rgb(22, 22, 24)
+        paint.color = if (isLightTheme) Color.rgb(186, 181, 172) else Color.rgb(22, 22, 24)
         canvas.drawRoundRect(innerRect, innerCorner, innerCorner, paint)
 
         // Sliding metallic pill cap with repeat arrows icon on left + glowing orange LED on right
@@ -1110,7 +1254,11 @@ object TurntableWidgetRenderer {
         val capCorner = capRect.height() / 2f
         paint.shader = LinearGradient(
             capRect.left, capRect.top, capRect.left, capRect.bottom,
-            intArrayOf(Color.rgb(80, 80, 84), Color.rgb(44, 44, 46)),
+            if (isLightTheme) {
+                intArrayOf(Color.rgb(242, 240, 234), Color.rgb(208, 203, 194))
+            } else {
+                intArrayOf(Color.rgb(80, 80, 84), Color.rgb(44, 44, 46))
+            },
             null,
             Shader.TileMode.CLAMP
         )
@@ -1118,7 +1266,12 @@ object TurntableWidgetRenderer {
         paint.shader = null
 
         // Crisp repeat loop arrows icon inside cap
-        val iconColor = if (isRepeatActive) Color.rgb(245, 144, 62) else Color.rgb(185, 120, 72)
+        val iconColor = when {
+            isLightTheme && isRepeatActive -> Color.rgb(217, 85, 10)
+            isLightTheme -> Color.rgb(92, 88, 82)
+            isRepeatActive -> Color.rgb(245, 144, 62)
+            else -> Color.rgb(185, 120, 72)
+        }
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2f
         paint.color = iconColor
@@ -1134,7 +1287,7 @@ object TurntableWidgetRenderer {
         // Glowing orange LED dot on right side of switch track
         val ledX = innerRect.right - innerRect.width() * 0.22f
         val ledY = innerRect.centerY()
-        drawStatusLed(canvas, ledX, ledY, 4.2f, isActive = isRepeatActive)
+        drawStatusLed(canvas, ledX, ledY, 4.2f, isActive = isRepeatActive, isLightTheme = isLightTheme)
     }
 
     private fun drawTwoLineMonospaceText(

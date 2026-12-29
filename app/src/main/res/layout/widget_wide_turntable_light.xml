@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_wide_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:padding="2dp">
+
+    <!-- High-DPI rendered 2:1 light metallic frame, 144x144 RGB_565 album art + peeking vinyl disc, and mechanical buttons -->
+    <ImageView
+        android:id="@+id/widget_canvas_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_wide_desc"
+        android:scaleType="fitCenter" />
+
+    <!-- Interactive hit zones overlaid precisely over the 2:1 Wide widget regions -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="100">
+
+        <!-- Upper 62%: Tapping album art, peeking vinyl, or track title/artist opens Main Player Screen -->
+        <FrameLayout
+            android:id="@+id/widget_open_player_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="62"
+            android:background="@android:color/transparent"
+            android:clickable="true"
+            android:contentDescription="@string/app_name"
+            android:focusable="true">
+
+            <!-- Right-column Artist & Title marquee TextViews aligned precisely above the segmented LED bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+
+                <!-- Left spacer covering album art & peeking vinyl (0%..39.4%) -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="394" />
+
+                <!-- Text & live segmented seek bar column (39.4%..95.0%) -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="556"
+                    android:orientation="vertical"
+                    android:weightSum="1000">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="200" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="540"
+                        android:gravity="center_vertical"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/widget_artist_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="marquee"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:fontFamily="monospace"
+                            android:gravity="start|center_vertical"
+                            android:marqueeRepeatLimit="marquee_forever"
+                            android:scrollHorizontally="true"
+                            android:shadowColor="#66FFFFFF"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="1.5"
+                            android:singleLine="true"
+                            android:text="THE CLASH"
+                            android:textColor="#1E1D1B"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold">
+                            <requestFocus />
+                        </TextView>
+
+                        <TextView
+                            android:id="@+id/widget_title_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="marquee"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:fontFamily="monospace"
+                            android:gravity="start|center_vertical"
+                            android:marqueeRepeatLimit="marquee_forever"
+                            android:scrollHorizontally="true"
+                            android:shadowColor="#66FFFFFF"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="1.5"
+                            android:singleLine="true"
+                            android:text="LONDON CALLING"
+                            android:textColor="#D9550A"
+                            android:textSize="11sp"
+                            android:textStyle="normal">
+                            <requestFocus />
+                        </TextView>
+                    </LinearLayout>
+
+                    <!-- Gap between text block and segmented LED progress bar -->
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="36" />
+
+                    <!-- Dedicated segmented LED seek bar surface updated via partiallyUpdateAppWidget -->
+                    <ImageView
+                        android:id="@+id/widget_seek_bar_surface"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="101"
+                        android:contentDescription="Playback progress"
+                        android:scaleType="fitXY" />
+
+                    <!-- Bottom spacer below segmented LED progress bar -->
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="123" />
+                </LinearLayout>
+
+                <!-- Right margin spacer (95.0%..100%) -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="50" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Lower 38%: Bottom control row (PREV, combined PLAY/PAUSE, NEXT, and REPEAT toggle switch) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="38"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
+            android:weightSum="100">
+
+            <FrameLayout
+                android:id="@+id/widget_btn_prev"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="20"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Previous track"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/widget_btn_play_pause"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="38"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Play or Pause"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/widget_btn_next"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="20"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Next track"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/widget_btn_repeat"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="22"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Toggle repeat mode"
+                android:focusable="true" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>
