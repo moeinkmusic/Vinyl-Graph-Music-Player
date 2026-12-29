@@ -1,0 +1,6 @@
+{
+  "name": "Turntable Hi-Fi",
+  "description": "Lightweight tactile mechanical vinyl music player powered by AndroidX Media3 and pure Jetpack Compose Canvas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,19 @@
+# Baseline Profile rules for startup and first Equalizer / Effects & DSP tab transitions.
+# Used by AGP & androidx.profileinstaller for AOT compilation on Android 7.0+ (ART).
+
+HSPLcom/example/MainActivity;-><init>()V
+HSPLcom/example/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/example/audio/PlaybackService;-><init>()V
+HSPLcom/example/audio/PlaybackService;->onCreate()V
+HSPLcom/example/audio/VinylDspAudioProcessor;-><init>()V
+HSPLcom/example/audio/VinylDspAudioProcessor;->queueInput(Ljava/nio/ByteBuffer;)V
+HSPLcom/example/audio/AlbumArtCacheManager;-><clinit>()V
+HSPLcom/example/audio/PlayerViewModel;-><init>(Landroid/app/Application;)V
+HSPLcom/example/ui/TurntablePlayerScreenKt;->TurntablePlayerScreen(**)**
+HSPLcom/example/ui/EqualizerScreenKt;->EqualizerScreen(**)**
+HSPLcom/example/ui/EffectsDspPanelKt;->EqSegmentedTabBar(**)**
+HSPLcom/example/ui/EffectsDspPanelKt;->EffectsDspPanel(**)**
+HSPLcom/example/ui/components/MechanicalComponentsKt;->SeekBarSection(**)**
+HSPLcom/example/ui/components/MechanicalComponentsKt;->LedSegmentedSeekBar(**)**
+HSPLcom/example/ui/components/VinylTurntableCenterpieceKt;->VinylAlbumCenterpiece(**)**
+HSPLcom/example/ui/components/VinylTurntableCenterpieceKt;->TonearmOverlay(**)**

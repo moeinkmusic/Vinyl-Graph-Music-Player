@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer vinyl disc -->
+    <path
+        android:fillColor="#FF2A2A2A"
+        android:pathData="M52,26A28,28 0,1 1,52 82A28,28 0,1 1,52 26Z" />
+    <!-- Inner groove ring -->
+    <path
+        android:fillColor="#FF161616"
+        android:pathData="M52,32A22,22 0,1 1,52 76A22,22 0,1 1,52 32Z" />
+    <!-- Classic Braun orange vinyl center label -->
+    <path
+        android:fillColor="#FFFF5500"
+        android:pathData="M52,43A11,11 0,1 1,52 65A11,11 0,1 1,52 43Z" />
+    <!-- Center spindle hole -->
+    <path
+        android:fillColor="#FF0D0D0D"
+        android:pathData="M52,51A3,3 0,1 1,52 57A3,3 0,1 1,52 51Z" />
+    <!-- Tonearm pivot & arm -->
+    <path
+        android:fillColor="#FFE5E5E5"
+        android:pathData="M76,27A5,5 0,1 1,76 37A5,5 0,1 1,76 27ZM74.5,35L77.5,35L77.5,58L68,69L65.5,67L74.5,57Z" />
+</vector>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Turntable Hi-Fi</string>
+    <string name="nav_settings_cd">Settings</string>
+    <string name="nav_all_songs">ALL\nSONGS</string>
+    <string name="nav_artist">ARTIST</string>
+    <string name="nav_album">ALBUM</string>
+    <string name="nav_title">TITLE</string>
+    <string name="nav_genre">GENRE</string>
+    <string name="btn_prev">PREV</string>
+    <string name="btn_play_pause">PLAY/PAUSE</string>
+    <string name="btn_next">NEXT</string>
+    <string name="btn_repeat">REPEAT</string>
+    <string name="btn_eq">EQ</string>
+    <string name="repeat_header">REPEAT</string>
+    <string name="repeat_all_songs">REPEAT ALL SONGS</string>
+    <string name="repeat_selected_track">REPEAT SELECTED TRACK</string>
+    <string name="repeat_album">REPEAT ALBUM</string>
+    <string name="repeat_off">DON\'T REPEAT</string>
+    <string name="album_art_cd">Album Cover</string>
+    <string name="grant_permission">SCAN LOCAL AUDIO</string>
+    <string name="import_audio">LOAD AUDIO FILES</string>
+    <string name="close_panel">CLOSE</string>
+    <string name="widget_square_name">Turntable 1:1 Compact</string>
+    <string name="widget_square_desc">1:1 Square Hardware Deck Widget (2x2)</string>
+    <string name="widget_wide_name">Turntable 2:1 Wide</string>
+    <string name="widget_wide_desc">2:1 Wide Hardware Turntable Deck Widget (4x2)</string>
+    <string name="widget_config_label">Widget Opacity Configuration</string>
+</resources>
