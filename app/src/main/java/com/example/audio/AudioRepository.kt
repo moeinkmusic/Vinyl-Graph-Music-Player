@@ -775,6 +775,12 @@ class AudioRepository(context: Context) {
             }
         }
 
+        if (title.startsWith("EXTERNAL TRACK ")) {
+            resolveDisplayNameWithoutExtension(uri)?.takeIf { it.isNotBlank() }?.let {
+                title = it.uppercase()
+            }
+        }
+
         AudioTrack(
             id = indexId,
             uri = uri,
@@ -789,6 +795,31 @@ class AudioRepository(context: Context) {
             isLossless = isLossless,
             isReferenceSynth = false
         )
+    }
+
+    private fun resolveDisplayNameWithoutExtension(uri: Uri): String? {
+        val rawName = try {
+            if (uri.scheme == "content") {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            } else {
+                uri.lastPathSegment
+            }
+        } catch (_: Exception) {
+            uri.lastPathSegment
+        }
+        return rawName
+            ?.substringAfterLast('/')
+            ?.substringBeforeLast('.')
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
     }
 
     /**

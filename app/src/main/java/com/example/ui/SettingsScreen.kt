@@ -123,6 +123,7 @@ fun SettingsScreen(
     onScanFoldersNowClick: () -> Unit,
     onOpenAboutUsClick: () -> Unit,
     onDismissAboutUs: () -> Unit,
+    onOpenThemesClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBackClick)
@@ -188,6 +189,7 @@ fun SettingsScreen(
                     onScanLibraryClick = onScanLibraryClick,
                     onOpenScanFoldersClick = onOpenScanFoldersClick,
                     onOpenAboutUsClick = onOpenAboutUsClick,
+                    onOpenThemesClick = onOpenThemesClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -199,68 +201,16 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. THEME Panel
-                HardwareFramedPanel(
+                // 1. THEMES Launcher Panel (replaces inline Dark/Light toggle)
+                ThemesLauncherPanel(
+                    activeTheme = uiState.selectedTheme,
+                    highContrastLed = uiState.highContrastLeds,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    onClick = onOpenThemesClick,
                     modifier = Modifier
                         .weight(1f)
                         .height(94.dp)
-                        .testTag("panel_theme")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "THEME",
-                            style = TabularMonospaceStyle.copy(
-                                color = colors.textPrimary,
-                                fontSize = 13.5.sp,
-                                letterSpacing = 1.2.sp
-                            )
-                        )
-
-                        MechanicalRidgeSlideSwitch(
-                            isRightSelected = uiState.isLightTheme,
-                            hapticsEnabled = uiState.hapticFeedbackEnabled,
-                            onToggle = { onToggleLightTheme(!uiState.isLightTheme) },
-                            testTagName = "switch_theme",
-                            contentDescriptionText = "Theme switch Dark or Light"
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "DARK",
-                                style = TabularMonospaceStyle.copy(
-                                    color = if (!uiState.isLightTheme) colors.accentText else colors.accentText.copy(alpha = 0.65f),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            )
-                            LedIndicatorDot(
-                                isActive = true,
-                                highContrast = uiState.highContrastLeds,
-                                dotSize = 5.dp
-                            )
-                            Text(
-                                text = "LIGHT",
-                                style = TabularMonospaceStyle.copy(
-                                    color = if (uiState.isLightTheme) colors.accentText else colors.accentText.copy(alpha = 0.65f),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            )
-                        }
-                    }
-                }
+                )
 
                 // 2. GAPLESS Panel
                 HardwareFramedPanel(
@@ -815,6 +765,7 @@ private fun LandscapeSettingsBody(
     onScanLibraryClick: () -> Unit,
     onOpenScanFoldersClick: () -> Unit,
     onOpenAboutUsClick: () -> Unit,
+    onOpenThemesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -834,62 +785,17 @@ private fun LandscapeSettingsBody(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // 1. THEME
-                HardwareFramedPanel(
+                // 1. THEMES Launcher Panel (opens dedicated Themes gallery)
+                ThemesLauncherPanel(
+                    activeTheme = uiState.selectedTheme,
+                    highContrastLed = uiState.highContrastLeds,
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    onClick = onOpenThemesClick,
+                    compactMode = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(82.dp)
-                        .testTag("panel_theme")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "THEME",
-                            style = TabularMonospaceStyle.copy(
-                                color = colors.textPrimary,
-                                fontSize = 13.sp,
-                                letterSpacing = 1.2.sp
-                            )
-                        )
-                        MechanicalRidgeSlideSwitch(
-                            isRightSelected = uiState.isLightTheme,
-                            hapticsEnabled = uiState.hapticFeedbackEnabled,
-                            onToggle = { onToggleLightTheme(!uiState.isLightTheme) },
-                            testTagName = "switch_theme",
-                            contentDescriptionText = "Theme switch Dark or Light"
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "DARK",
-                                style = TabularMonospaceStyle.copy(
-                                    color = if (!uiState.isLightTheme) colors.accentText else colors.accentText.copy(alpha = 0.65f),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            )
-                            LedIndicatorDot(isActive = true, highContrast = uiState.highContrastLeds, dotSize = 5.dp)
-                            Text(
-                                text = "LIGHT",
-                                style = TabularMonospaceStyle.copy(
-                                    color = if (uiState.isLightTheme) colors.accentText else colors.accentText.copy(alpha = 0.65f),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            )
-                        }
-                    }
-                }
+                )
 
                 // 2. HAPTIC FEEDBACK
                 HardwareFramedPanel(
@@ -1457,10 +1363,109 @@ fun Modifier.cachedPopupBorderBackground(
 }
 
 /**
+ * Riveted mechanical THEMES launcher button showing the active theme name and orange LED dot.
+ */
+@Composable
+private fun ThemesLauncherPanel(
+    activeTheme: com.example.audio.ThemeId,
+    highContrastLed: Boolean,
+    hapticsEnabled: Boolean,
+    onClick: () -> Unit,
+    compactMode: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalVinylColors.current
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = tween(60),
+        label = "themesBtnScale"
+    )
+
+    HardwareFramedPanel(
+        modifier = modifier
+            .scale(scale)
+            .testTag("panel_theme")
+            .semantics {
+                role = Role.Button
+                contentDescription = "Themes, active theme ${activeTheme.displayName}. Tap to choose a turntable theme."
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) {
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = if (compactMode) 8.dp else 10.dp)
+        ) {
+            LedIndicatorDot(
+                isActive = true,
+                highContrast = highContrastLed,
+                dotSize = 5.dp,
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compactMode) 4.dp else 6.dp)
+            ) {
+                Text(
+                    text = "THEMES",
+                    style = TabularMonospaceStyle.copy(
+                        color = colors.textPrimary,
+                        fontSize = if (compactMode) 13.5.sp else 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.4.sp
+                    )
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(colors.wellFill)
+                        .border(0.8.dp, colors.wellBorder, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "${activeTheme.displayName}  ›",
+                        style = TabularMonospaceStyle.copy(
+                            color = colors.accentText,
+                            fontSize = if (compactMode) 9.5.sp else 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.6.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = activeTheme.orientationLabel,
+                    style = TabularMonospaceStyle.copy(
+                        color = colors.textSecondary,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 0.8.sp
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
  * Top-left BACK mechanical push button with left arrow icon and "BACK" label underneath.
  */
 @Composable
-private fun BackPushButton(
+internal fun BackPushButton(
     onClick: () -> Unit,
     hapticsEnabled: Boolean,
     modifier: Modifier = Modifier

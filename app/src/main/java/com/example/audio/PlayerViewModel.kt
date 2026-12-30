@@ -142,6 +142,7 @@ data class PlayerUiState(
     val lastOpenedLibraryRoute: LastOpenedLibraryRoute = LastOpenedLibraryRoute(),
     val playlists: List<CustomPlaylist> = emptyList(),
     val isSettingsVisible: Boolean = false,
+    val isThemesScreenVisible: Boolean = false,
     val isAboutUsVisible: Boolean = false,
     val isScanFoldersVisible: Boolean = false,
     val customScanFolders: List<CustomScanFolder> = emptyList(),
@@ -169,6 +170,7 @@ data class PlayerUiState(
     val isUsingDeviceLibrary: Boolean = false,
     val highContrastLeds: Boolean = true,
     // Persisted Hardware Settings
+    val selectedTheme: ThemeId = ThemeId.CLASSIC_DARK,
     val isLightTheme: Boolean = false,
     val gaplessPlayback: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
@@ -189,6 +191,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         private const val PREFS_NAME = "turntable_hardware_prefs"
         private const val KEY_LIGHT_THEME = "is_light_theme"
+        private const val KEY_SELECTED_THEME = "selected_theme_id"
         private const val KEY_GAPLESS = "gapless_playback"
         private const val KEY_HAPTICS = "haptic_feedback"
         private const val KEY_POWER_SAVING = "power_saving"
@@ -263,13 +266,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     @Volatile private var isDeviceScanInProgress: Boolean = false
     @Volatile private var initialLoadCompleted: Boolean = false
     @Volatile private var pendingPermissionRefresh: Boolean = false
+    @Volatile private var externalOpenWithActive: Boolean = false
+    @Volatile private var pendingExternalPlayUri: Uri? = null
     private var isUiInForeground: Boolean = true
     private var simulatedPositionMs: Long = 105_000L
     private var lastSimulatedPollElapsedMs: Long = 0L
     private var lastPositionPersistElapsedMs: Long = 0L
 
     private fun loadPersistedInitialState(): PlayerUiState {
-        val isLight = prefs.getBoolean(KEY_LIGHT_THEME, false)
+        val legacyLight = prefs.getBoolean(KEY_LIGHT_THEME, false)
+        val savedTheme = ThemeId.fromStorageKey(
+            raw = prefs.getString(KEY_SELECTED_THEME, null),
+            fallbackIsLight = legacyLight
+        )
+        val isLight = savedTheme.usesLightChrome
         val gapless = prefs.getBoolean(KEY_GAPLESS, true)
         val haptics = prefs.getBoolean(KEY_HAPTICS, true)
         val powerSaving = prefs.getBoolean(KEY_POWER_SAVING, false)
@@ -357,6 +367,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             activeQueueContext = savedQueueContext,
             repeatOption = repeatOption,
             playlists = savedPlaylists,
+            selectedTheme = savedTheme,
             isLightTheme = isLight,
             gaplessPlayback = gapless,
             hapticFeedbackEnabled = haptics,
@@ -903,14 +914,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     applyDspChainToHardware()
                     val state = _uiState.value
                     val currentQueue = state.activeQueue
-                    if (currentQueue.isNotEmpty() && controller.mediaItemCount == 0) {
+                    val hadPendingExternal = pendingExternalPlayUri != null
+                    if (currentQueue.isNotEmpty() && (controller.mediaItemCount == 0 || hadPendingExternal)) {
                         val currentId = state.currentTrack?.id
                         val startIdx = currentQueue.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+                        val shouldPlay = state.isPlaying || hadPendingExternal
+                        pendingExternalPlayUri = null
                         prepareQueueInPlayer(
                             queue = currentQueue,
                             startIndex = startIdx,
-                            startPositionMs = state.currentPositionMs,
-                            playWhenReady = state.isPlaying
+                            startPositionMs = if (hadPendingExternal) 0L else state.currentPositionMs,
+                            playWhenReady = shouldPlay
                         )
                     }
                 } catch (_: Exception) {
@@ -928,6 +942,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val rawList = if (deviceTracks.isNotEmpty()) deviceTracks else synthTracks
             val initialList = rawList.sortedWith { a, b ->
                 EnglishAlphabeticalComparator.compare(a.title, b.title)
+            }
+
+            // If user cold-started the app via "Open With", merge library tracks behind the opened file
+            // without interrupting or overwriting active external playback.
+            if (externalOpenWithActive) {
+                _uiState.update { state ->
+                    val current = state.currentTrack
+                    val existingUris = state.allTracks.mapTo(mutableSetOf()) { it.uri.toString() }
+                    val extras = initialList.filterNot { it.uri.toString() in existingUris }
+                    val mergedAll = state.allTracks + extras
+                    val mergedQueue = if (state.activeQueue.isNotEmpty()) state.activeQueue else listOfNotNull(current) + extras
+                    state.copy(
+                        allTracks = mergedAll,
+                        activeQueue = mergedQueue,
+                        isUsingDeviceLibrary = deviceTracks.isNotEmpty() || state.isUsingDeviceLibrary
+                    )
+                }
+                return
             }
 
             // Restore last played track, queue context, and playback position from SharedPreferences on IO
@@ -1197,6 +1229,70 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             loadTechnicalMetadataForTrack(first)
             prepareQueueInPlayer(combined, startIndex = 0, startPositionMs = 0L, playWhenReady = true)
             persistPlaybackSnapshotAsync(track = first, queueContext = "ALL_SONGS", positionMs = 0L)
+        }
+    }
+
+    /**
+     * Plays a single audio URI received from an Android "Open With" (`ACTION_VIEW`) intent.
+     * Handles both cold start (before [mediaController] connects or initial scan finishes)
+     * and warm start (`onNewIntent`), returning straight to the main turntable screen playing.
+     */
+    fun playExternalAudioUri(uri: Uri) {
+        externalOpenWithActive = true
+        pendingExternalPlayUri = uri
+        viewModelScope.launch {
+            val currentState = _uiState.value
+            val existing = currentState.allTracks.firstOrNull { it.uri.toString() == uri.toString() }
+            val targetTrack = existing ?: repository.buildTrackFromUri(uri, System.currentTimeMillis())
+            val updatedAll = if (existing != null) {
+                currentState.allTracks
+            } else {
+                listOf(targetTrack) + currentState.allTracks
+            }
+            val targetQueue = listOf(targetTrack) + updatedAll.filterNot { it.id == targetTrack.id }
+
+            simulatedPositionMs = 0L
+            lastSimulatedPollElapsedMs = SystemClock.elapsedRealtime()
+            PlaybackService.updateActiveItemIndex(0)
+
+            _uiState.update { state ->
+                state.copy(
+                    allTracks = updatedAll,
+                    activeQueue = targetQueue,
+                    activeQueueContext = "ALL_SONGS",
+                    currentTrack = targetTrack,
+                    currentPositionMs = 0L,
+                    seekGeneration = state.seekGeneration + 1,
+                    durationMs = targetTrack.durationMs,
+                    isPlaying = true,
+                    isUsingDeviceLibrary = true,
+                    activeBrowseCategory = BrowseCategory.NONE,
+                    activeDrillDown = null,
+                    isSettingsVisible = false,
+                    isThemesScreenVisible = false,
+                    isEqVisible = false,
+                    isRepeatDialogVisible = false,
+                    isTrackOptionsDialogVisible = false,
+                    isAddToPlaylistDialogVisible = false,
+                    isDeleteConfirmDialogVisible = false
+                )
+            }
+            loadTechnicalMetadataForTrack(targetTrack)
+            if (mediaController != null) {
+                pendingExternalPlayUri = null
+                prepareQueueInPlayer(
+                    queue = targetQueue,
+                    startIndex = 0,
+                    startPositionMs = 0L,
+                    playWhenReady = true
+                )
+            }
+            persistPlaybackSnapshotAsync(
+                track = targetTrack,
+                queueContext = "ALL_SONGS",
+                positionMs = 0L,
+                updateWidgets = true
+            )
         }
     }
 
@@ -1598,6 +1694,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 isSettingsVisible = show,
+                isThemesScreenVisible = if (!show) false else it.isThemesScreenVisible,
                 isAboutUsVisible = if (!show) false else it.isAboutUsVisible,
                 isScanFoldersVisible = if (!show) false else it.isScanFoldersVisible,
                 activeBrowseCategory = if (show) BrowseCategory.NONE else it.activeBrowseCategory,
@@ -1605,6 +1702,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         syncSleepTimerUiCountdown()
+    }
+
+    fun toggleThemesScreen(show: Boolean) {
+        _uiState.update {
+            it.copy(
+                isThemesScreenVisible = show,
+                isSettingsVisible = if (show) true else it.isSettingsVisible
+            )
+        }
     }
 
     fun toggleAboutUs(show: Boolean) {
@@ -1617,7 +1723,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 isEqVisible = show,
                 isEqPresetsDialogVisible = if (!show) false else it.isEqPresetsDialogVisible,
                 activeBrowseCategory = if (show) BrowseCategory.NONE else it.activeBrowseCategory,
-                isSettingsVisible = if (show) false else it.isSettingsVisible
+                isSettingsVisible = if (show) false else it.isSettingsVisible,
+                isThemesScreenVisible = if (show) false else it.isThemesScreenVisible
             )
         }
         if (show) {
@@ -2457,14 +2564,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- Persisted Hardware Settings Controls ---
 
-    fun setLightTheme(isLight: Boolean) {
-        prefs.edit().putBoolean(KEY_LIGHT_THEME, isLight).apply()
-        _uiState.update { it.copy(isLightTheme = isLight) }
+    fun selectTheme(theme: ThemeId) {
+        val isLight = theme.usesLightChrome
+        prefs.edit()
+            .putString(KEY_SELECTED_THEME, theme.name)
+            .putBoolean(KEY_LIGHT_THEME, isLight)
+            .apply()
+        _uiState.update {
+            it.copy(
+                selectedTheme = theme,
+                isLightTheme = isLight
+            )
+        }
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 com.example.widget.TurntableWidgetUpdater.updateAllWidgets(getApplication())
             }
         }
+    }
+
+    fun setLightTheme(isLight: Boolean) {
+        selectTheme(if (isLight) ThemeId.CLASSIC_LIGHT else ThemeId.CLASSIC_DARK)
     }
 
     fun setGaplessPlayback(enabled: Boolean) {

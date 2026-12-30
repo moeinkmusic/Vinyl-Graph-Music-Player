@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +36,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -157,41 +160,43 @@ fun EqualizerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = if (isLandscape) 1280.dp else 500.dp)
-                .padding(horizontal = 14.dp, vertical = if (isLandscape) 2.dp else 4.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isLandscape) 4.dp else 6.dp)
+                .padding(horizontal = 14.dp, vertical = if (isLandscape) 1.dp else 4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isLandscape) 2.dp else 6.dp)
         ) {
             // 1. TOP HEADER: BACK button (left), EQ & EFFECTS title (center), EQ ON/OFF switch (right)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = if (isLandscape) 0.dp else 2.dp),
+                    .then(if (isLandscape) Modifier.height(36.dp) else Modifier.padding(top = 2.dp)),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 EqBackPushButton(
                     onClick = onBackClick,
-                    hapticsEnabled = uiState.hapticFeedbackEnabled
+                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                    compactMode = isLandscape
                 )
 
                 Text(
                     text = "EQ & EFFECTS",
                     style = TabularMonospaceStyle.copy(
                         color = headerTextColor,
-                        fontSize = if (isLandscape) 18.sp else 20.sp,
+                        fontSize = if (isLandscape) 16.sp else 20.sp,
                         fontWeight = FontWeight.Normal,
-                        letterSpacing = 2.2.sp
+                        letterSpacing = if (isLandscape) 1.8.sp else 2.2.sp
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .padding(bottom = if (isLandscape) 4.dp else 10.dp)
+                        .padding(bottom = if (isLandscape) 0.dp else 10.dp)
                         .testTag("equalizer_header_title")
                 )
 
                 EqPowerSlideSwitch(
                     isEqEnabled = uiState.isEqEnabled,
                     hapticsEnabled = uiState.hapticFeedbackEnabled,
-                    onToggle = { onToggleEqEnabled(!uiState.isEqEnabled) }
+                    onToggle = { onToggleEqEnabled(!uiState.isEqEnabled) },
+                    compactMode = isLandscape
                 )
             }
 
@@ -200,7 +205,8 @@ fun EqualizerScreen(
                 selectedTabIndex = selectedTabIndex,
                 hapticsEnabled = uiState.hapticFeedbackEnabled,
                 onSelectTab = { selectedTabIndex = it },
-                barHeight = if (isLandscape) 38.dp else 48.dp,
+                barHeight = if (isLandscape) 29.dp else 48.dp,
+                compactMode = isLandscape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -209,7 +215,7 @@ fun EqualizerScreen(
                 HardwareFramedPanel(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isLandscape) 54.dp else 68.dp)
+                        .height(if (isLandscape) 44.dp else 68.dp)
                         .testTag("panel_preamp")
                 ) {
                     PreampHorizontalFaderPanel(
@@ -217,6 +223,7 @@ fun EqualizerScreen(
                         isEqEnabled = uiState.isEqEnabled,
                         hapticsEnabled = uiState.hapticFeedbackEnabled,
                         onPreampChanged = onPreampChanged,
+                        compactMode = isLandscape,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -233,51 +240,66 @@ fun EqualizerScreen(
                     if (isLandscape) {
                         val leftBands = remember(uiState.eqBands) { uiState.eqBands.take(6) }
                         val rightBands = remember(uiState.eqBands) { uiState.eqBands.drop(6) }
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TwelveBandHorizontalEqRack(
-                                bands = leftBands,
-                                isEqEnabled = uiState.isEqEnabled,
-                                hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                onBandLevelChanged = onBandLevelChanged,
-                                bandIndexOffset = 0,
-                                compactMode = true,
+                        val rackScrollState = rememberScrollState()
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val minRackHeight = 28.dp * 6 + 8.dp
+                            val needsScroll = maxHeight < minRackHeight
+                            val effectiveRackHeight = if (needsScroll) minRackHeight else maxHeight
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            Canvas(
-                                modifier = Modifier
-                                    .width(2.dp)
-                                    .fillMaxHeight()
-                                    .padding(vertical = 8.dp)
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (needsScroll) {
+                                            Modifier.verticalScroll(rackScrollState)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .height(effectiveRackHeight),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                drawLine(
-                                    color = if (colors.isLight) Color(0xFFB5B0A6) else Color(0xFF060606),
-                                    start = Offset(0f, 0f),
-                                    end = Offset(0f, size.height),
-                                    strokeWidth = 1.dp.toPx()
+                                TwelveBandHorizontalEqRack(
+                                    bands = leftBands,
+                                    isEqEnabled = uiState.isEqEnabled,
+                                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                    onBandLevelChanged = onBandLevelChanged,
+                                    bandIndexOffset = 0,
+                                    compactMode = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
                                 )
-                                drawLine(
-                                    color = if (colors.isLight) Color(0xFFF7F5F0) else Color(0xFF2B2B2B),
-                                    start = Offset(1.dp.toPx(), 0f),
-                                    end = Offset(1.dp.toPx(), size.height),
-                                    strokeWidth = 1.dp.toPx()
+                                Canvas(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .fillMaxHeight()
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    drawLine(
+                                        color = if (colors.isLight) Color(0xFFB5B0A6) else Color(0xFF060606),
+                                        start = Offset(0f, 0f),
+                                        end = Offset(0f, size.height),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                    drawLine(
+                                        color = if (colors.isLight) Color(0xFFF7F5F0) else Color(0xFF2B2B2B),
+                                        start = Offset(1.dp.toPx(), 0f),
+                                        end = Offset(1.dp.toPx(), size.height),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                }
+                                TwelveBandHorizontalEqRack(
+                                    bands = rightBands,
+                                    isEqEnabled = uiState.isEqEnabled,
+                                    hapticsEnabled = uiState.hapticFeedbackEnabled,
+                                    onBandLevelChanged = onBandLevelChanged,
+                                    bandIndexOffset = 6,
+                                    compactMode = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
                                 )
                             }
-                            TwelveBandHorizontalEqRack(
-                                bands = rightBands,
-                                isEqEnabled = uiState.isEqEnabled,
-                                hapticsEnabled = uiState.hapticFeedbackEnabled,
-                                onBandLevelChanged = onBandLevelChanged,
-                                bandIndexOffset = 6,
-                                compactMode = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
                         }
                     } else {
                         TwelveBandHorizontalEqRack(
@@ -328,7 +350,7 @@ fun EqualizerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                    .padding(horizontal = 4.dp, vertical = if (isLandscape) 0.dp else 1.dp)
                     .testTag("equalizer_telemetry_footer"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -343,11 +365,13 @@ fun EqualizerScreen(
                         else -> "AUDIO: BYPASS"
                     }
                 }
+                val footerFontSize = if (isLandscape) 10.sp else 11.5.sp
                 Text(
                     text = leftTelemetry,
                     style = TabularMonospaceStyle.copy(
                         color = if (colors.isLight) colors.accentText else TelemetryOrange,
-                        fontSize = 11.5.sp,
+                        fontSize = footerFontSize,
+                        lineHeight = if (isLandscape) 12.sp else 14.sp,
                         letterSpacing = 0.6.sp
                     ),
                     modifier = Modifier.testTag("eq_footer_status")
@@ -360,7 +384,8 @@ fun EqualizerScreen(
                         } else {
                             if (colors.isLight) colors.accentText else TelemetryOrange
                         },
-                        fontSize = 11.5.sp,
+                        fontSize = footerFontSize,
+                        lineHeight = if (isLandscape) 12.sp else 14.sp,
                         letterSpacing = 0.6.sp
                     ),
                     modifier = Modifier.testTag("eq_footer_build")
@@ -373,7 +398,8 @@ fun EqualizerScreen(
                         text = bitrateText,
                         style = TabularMonospaceStyle.copy(
                             color = if (colors.isLight) colors.accentText else TelemetryOrange,
-                            fontSize = 11.5.sp,
+                            fontSize = footerFontSize,
+                            lineHeight = if (isLandscape) 12.sp else 14.sp,
                             letterSpacing = 0.6.sp
                         ),
                         modifier = Modifier.testTag("eq_footer_bitrate")
@@ -407,6 +433,7 @@ fun EqualizerScreen(
 private fun EqBackPushButton(
     onClick: () -> Unit,
     hapticsEnabled: Boolean,
+    compactMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVinylColors.current
@@ -451,7 +478,10 @@ private fun EqBackPushButton(
     ) {
         Box(
             modifier = Modifier
-                .size(width = 48.dp, height = 34.dp)
+                .size(
+                    width = if (compactMode) 46.dp else 48.dp,
+                    height = if (compactMode) 23.dp else 34.dp
+                )
                 .scale(scale)
                 .drawWithCache {
                     val outerR = CornerRadius(7.dp.toPx())
@@ -530,12 +560,13 @@ private fun EqBackPushButton(
                     }
             )
         }
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(if (compactMode) 1.dp else 3.dp))
         Text(
             text = "BACK",
             style = TabularMonospaceStyle.copy(
                 color = if (colors.isLight) colors.accentText else TelemetryOrange,
-                fontSize = 10.sp,
+                fontSize = if (compactMode) 8.5.sp else 10.sp,
+                lineHeight = if (compactMode) 9.5.sp else 12.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.6.sp
             )
@@ -551,6 +582,7 @@ private fun EqPowerSlideSwitch(
     isEqEnabled: Boolean,
     hapticsEnabled: Boolean,
     onToggle: () -> Unit,
+    compactMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVinylColors.current
@@ -579,7 +611,10 @@ private fun EqPowerSlideSwitch(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Canvas(
-            modifier = Modifier.size(width = 66.dp, height = 34.dp)
+            modifier = Modifier.size(
+                width = if (compactMode) 60.dp else 66.dp,
+                height = if (compactMode) 23.dp else 34.dp
+            )
         ) {
             val outerCorner = CornerRadius(10.dp.toPx())
             val innerCorner = CornerRadius(8.dp.toPx())
@@ -726,12 +761,13 @@ private fun EqPowerSlideSwitch(
             )
         }
 
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(if (compactMode) 1.dp else 3.dp))
         Text(
             text = "EQ ON/OFF",
             style = TabularMonospaceStyle.copy(
                 color = if (colors.isLight) colors.accentText else TelemetryOrange,
-                fontSize = 10.sp,
+                fontSize = if (compactMode) 8.5.sp else 10.sp,
+                lineHeight = if (compactMode) 9.5.sp else 12.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.5.sp
             )
@@ -751,6 +787,7 @@ private fun PreampHorizontalFaderPanel(
     isEqEnabled: Boolean,
     hapticsEnabled: Boolean,
     onPreampChanged: (Float) -> Unit,
+    compactMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVinylColors.current
@@ -763,18 +800,18 @@ private fun PreampHorizontalFaderPanel(
     val currentOnPreampChanged by rememberUpdatedState(onPreampChanged)
 
     Row(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.padding(horizontal = 12.dp, vertical = if (compactMode) 2.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "PREAMP",
             style = TabularMonospaceStyle.copy(
                 color = scaleColor,
-                fontSize = 14.5.sp,
+                fontSize = if (compactMode) 12.5.sp else 14.5.sp,
                 fontWeight = FontWeight.Normal,
-                letterSpacing = 1.0.sp
+                letterSpacing = if (compactMode) 0.8.sp else 1.0.sp
             ),
-            modifier = Modifier.width(68.dp)
+            modifier = Modifier.width(if (compactMode) 60.dp else 68.dp)
         )
 
         Box(
@@ -841,16 +878,20 @@ private fun PreampHorizontalFaderPanel(
                         val trackLeft = 14.dp.toPx()
                         val trackRight = size.width - 14.dp.toPx()
                         val trackWidth = (trackRight - trackLeft).coerceAtLeast(10f)
-                        val trackCenterY = size.height * 0.45f
+                        val trackCenterY = size.height * (if (compactMode) 0.46f else 0.45f)
 
                         // 1. Top row of 17 vertical scale tick marks above the horizontal PREAMP track
                         val tickCount = 16
-                        val tickBottomY = trackCenterY - 8.5.dp.toPx()
+                        val tickBottomY = trackCenterY - (if (compactMode) 7.dp else 8.5.dp).toPx()
                         for (i in 0..tickCount) {
                             val frac = i.toFloat() / tickCount
                             val x = trackLeft + frac * trackWidth
                             val isMajor = i == 0 || i == tickCount / 2 || i == tickCount
-                            val tickH = if (isMajor) 5.5.dp.toPx() else 3.5.dp.toPx()
+                            val tickH = if (compactMode) {
+                                if (isMajor) 4.2.dp.toPx() else 2.6.dp.toPx()
+                            } else {
+                                if (isMajor) 5.5.dp.toPx() else 3.5.dp.toPx()
+                            }
                             drawLine(
                                 color = scaleColor.copy(alpha = if (isMajor) 0.88f else 0.52f),
                                 start = Offset(x, tickBottomY - tickH),
@@ -864,7 +905,7 @@ private fun PreampHorizontalFaderPanel(
                             leftX = trackLeft - 10.dp.toPx(),
                             rightX = trackRight + 10.dp.toPx(),
                             centerY = trackCenterY,
-                            outerHeight = 9.dp.toPx(),
+                            outerHeight = (if (compactMode) 7.2.dp else 9.dp).toPx(),
                             colors = colors
                         )
 
@@ -872,11 +913,11 @@ private fun PreampHorizontalFaderPanel(
                         val scaleStyle = TextStyle(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Normal,
-                            fontSize = 10.5.sp,
+                            fontSize = if (compactMode) 9.5.sp else 10.5.sp,
                             fontFeatureSettings = "tnum",
                             color = scaleColor
                         )
-                        val scaleY = trackCenterY + 9.5.dp.toPx()
+                        val scaleY = trackCenterY + (if (compactMode) 6.5.dp else 9.5.dp).toPx()
 
                         val minMeasured = textMeasurer.measure("-12", scaleStyle)
                         drawText(
@@ -915,13 +956,13 @@ private fun PreampHorizontalFaderPanel(
                 val trackLeft = 14.dp.toPx()
                 val trackRight = size.width - 14.dp.toPx()
                 val trackWidth = (trackRight - trackLeft).coerceAtLeast(10f)
-                val trackCenterY = size.height * 0.45f
+                val trackCenterY = size.height * (if (compactMode) 0.46f else 0.45f)
                 val thumbNorm = ((preampDb.coerceIn(-12f, 12f) + 12f) / 24f).coerceIn(0f, 1f)
                 val thumbCenterX = trackLeft + thumbNorm * trackWidth
                 drawHorizontalHardwareFaderCap(
                     center = Offset(thumbCenterX, trackCenterY),
-                    capWidth = 31.dp.toPx(),
-                    capHeight = 19.dp.toPx(),
+                    capWidth = (if (compactMode) 28.dp else 31.dp).toPx(),
+                    capHeight = (if (compactMode) 15.dp else 19.dp).toPx(),
                     isLedActive = isEqEnabled,
                     colors = colors
                 )
@@ -1374,12 +1415,12 @@ private fun TwoButtonEqControlShelf(
                     )
                 }
             }
-            .padding(horizontal = 10.dp, vertical = if (compactMode) 4.dp else 8.dp)
+            .padding(horizontal = if (compactMode) 8.dp else 10.dp, vertical = if (compactMode) 2.dp else 8.dp)
             .testTag("eq_preset_save_bar")
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactMode) 10.dp else 12.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             // 1. Left Wide Button: PRESET: [ACTIVE_NAME] with glowing orange LED indicator above
@@ -1391,6 +1432,7 @@ private fun TwoButtonEqControlShelf(
                 hapticsEnabled = hapticsEnabled,
                 onClick = onOpenPresetsClick,
                 testTagName = "eq_btn_open_presets",
+                compactMode = compactMode,
                 modifier = Modifier.weight(1f)
             )
 
@@ -1403,6 +1445,7 @@ private fun TwoButtonEqControlShelf(
                 hapticsEnabled = hapticsEnabled,
                 onClick = onResetToDefaultClick,
                 testTagName = "eq_btn_reset_default",
+                compactMode = compactMode,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1418,6 +1461,7 @@ private fun WideMechanicalEqActionButton(
     hapticsEnabled: Boolean,
     onClick: () -> Unit,
     testTagName: String,
+    compactMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVinylColors.current
@@ -1470,17 +1514,17 @@ private fun WideMechanicalEqActionButton(
             LedIndicatorDot(
                 isActive = isLedActive,
                 highContrast = highContrastLed,
-                dotSize = 5.5.dp
+                dotSize = if (compactMode) 4.dp else 5.5.dp
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (compactMode) 2.dp else 6.dp))
         } else {
-            Spacer(modifier = Modifier.height(11.5.dp))
+            Spacer(modifier = Modifier.height(if (compactMode) 6.dp else 11.5.dp))
         }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(if (compactMode) 30.dp else 48.dp)
                 .offset(y = pressOffsetY)
                 .scale(pressScale)
                 .drawWithCache {
@@ -1501,20 +1545,20 @@ private fun WideMechanicalEqActionButton(
                         drawImage(plateBitmap)
                     }
                 }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = if (compactMode) 2.dp else 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 style = TabularMonospaceStyle.copy(
                     color = colors.textPrimary,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
+                    fontSize = if (compactMode) 11.sp else 12.sp,
+                    lineHeight = if (compactMode) 12.5.sp else 14.sp,
                     fontWeight = FontWeight.Normal,
                     letterSpacing = 0.7.sp
                 ),
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (compactMode) 1 else 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

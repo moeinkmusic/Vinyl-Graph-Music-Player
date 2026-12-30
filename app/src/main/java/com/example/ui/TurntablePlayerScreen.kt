@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -73,6 +74,11 @@ import com.example.audio.LibraryDrillDown
 import com.example.audio.PlayerUiState
 import com.example.audio.RepeatOption
 import com.example.audio.SleepTimerMinutes
+import com.example.audio.ThemeId
+import com.example.ui.turntables.BrushedStudioDeck
+import com.example.ui.turntables.MinimalMatteDeck
+import com.example.ui.turntables.NordicWoodDeck
+import com.example.ui.turntables.VintageOakDeck
 import com.example.ui.components.AddToPlaylistPopupDialog
 import com.example.ui.components.DeleteTrackConfirmationPopupDialog
 import com.example.ui.components.EqSlidersTransportIcon
@@ -91,6 +97,7 @@ import com.example.ui.components.TrackOptionsPopupDialog
 import com.example.ui.components.VerticalThreeDotsHardwareIcon
 import com.example.ui.components.CornerRivet
 import com.example.ui.components.VinylAlbumCenterpiece
+import com.example.ui.components.computeLandscapeTurntableGeometry
 import com.example.ui.components.carbonWeaveBackground
 import com.example.ui.components.hardwarePanelBackground
 import com.example.ui.theme.BraunLightTextPrimary
@@ -145,6 +152,8 @@ fun TurntablePlayerScreen(
     onSetEffectsBypassEnabled: (Boolean) -> Unit = {},
     onSetMonoEnabled: (Boolean) -> Unit = {},
     onToggleLightTheme: (Boolean) -> Unit,
+    onToggleThemesScreen: (Boolean) -> Unit = {},
+    onSelectTheme: (ThemeId) -> Unit = {},
     onToggleGapless: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onTogglePowerSaving: (Boolean) -> Unit,
@@ -216,11 +225,23 @@ fun TurntablePlayerScreen(
     drillDownGridState: LazyGridState = rememberLazyGridState(),
     modifier: Modifier = Modifier
 ) {
+    // Full-screen Themes Gallery Screen when THEMES button is pressed inside Settings
+    if (uiState.isThemesScreenVisible) {
+        ThemesScreen(
+            uiState = uiState,
+            onBackClick = { onToggleThemesScreen(false) },
+            onSelectTheme = onSelectTheme,
+            modifier = modifier
+        )
+        return
+    }
+
     // Full-screen Hardware Settings Screen when gear button is pressed
     if (uiState.isSettingsVisible) {
         SettingsScreen(
             uiState = uiState,
             onBackClick = { onToggleSettings(false) },
+            onOpenThemesClick = { onToggleThemesScreen(true) },
             onToggleLightTheme = onToggleLightTheme,
             onToggleGapless = onToggleGapless,
             onToggleHaptics = onToggleHaptics,
@@ -438,37 +459,98 @@ fun TurntablePlayerScreen(
             .testTag("turntable_main_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
-        if (isLandscape) {
-            LandscapeMainPlayerLayout(
+        val swipeLayerModifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val fadeDistancePx = 220.dp.toPx().coerceAtLeast(1f)
+                val offset = dragOffsetY.value
+                translationY = offset * 0.45f
+                val rawAlpha = 1f - (offset / fadeDistancePx)
+                alpha = if (isCompletingSwipeExit) {
+                    rawAlpha.coerceIn(0f, 1f)
+                } else {
+                    rawAlpha.coerceIn(0.15f, 1f)
+                }
+            }
+
+        when (uiState.selectedTheme) {
+            ThemeId.NORDIC_WOOD -> NordicWoodDeck(
                 uiState = uiState,
                 currentTrack = currentTrack,
-                colors = colors,
-                onToggleSettings = { onToggleSettings(true) },
-                onCategoryClick = onToggleBrowseCategory,
-                onOpenPlaylists = onOpenMyPlaylists,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.BRUSHED_STUDIO -> BrushedStudioDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.MINIMAL_MATTE -> MinimalMatteDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
                 onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
                 onPollPositionMs = onPollPositionMs,
-                onSeekFraction = onSeekFraction,
-                onPrevClick = onSkipPrevious,
-                onPlayPauseClick = onTogglePlayPause,
-                onNextClick = onSkipNext,
-                onRepeatClick = { onToggleRepeatDialog(true) },
-                onEqClick = { onToggleEq(true) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val fadeDistancePx = 220.dp.toPx().coerceAtLeast(1f)
-                        val offset = dragOffsetY.value
-                        translationY = offset * 0.45f
-                        val rawAlpha = 1f - (offset / fadeDistancePx)
-                        alpha = if (isCompletingSwipeExit) {
-                            rawAlpha.coerceIn(0f, 1f)
-                        } else {
-                            rawAlpha.coerceIn(0.15f, 1f)
-                        }
-                    }
+                modifier = swipeLayerModifier
             )
-        } else {
+            ThemeId.VINTAGE_OAK -> VintageOakDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                onOpenRepeat = { onToggleRepeatDialog(true) },
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.CLASSIC_DARK, ThemeId.CLASSIC_LIGHT -> if (isLandscape) {
+                LandscapeMainPlayerLayout(
+                    uiState = uiState,
+                    currentTrack = currentTrack,
+                    colors = colors,
+                    onToggleSettings = { onToggleSettings(true) },
+                    onCategoryClick = onToggleBrowseCategory,
+                    onOpenPlaylists = onOpenMyPlaylists,
+                    onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                    onPollPositionMs = onPollPositionMs,
+                    onSeekFraction = onSeekFraction,
+                    onPrevClick = onSkipPrevious,
+                    onPlayPauseClick = onTogglePlayPause,
+                    onNextClick = onSkipNext,
+                    onRepeatClick = { onToggleRepeatDialog(true) },
+                    onEqClick = { onToggleEq(true) },
+                    modifier = swipeLayerModifier
+                )
+            } else {
             // Main hardware faceplate container (strictly inside screen bounds, responsive up to 520.dp)
             // Single GPU-accelerated graphicsLayer applies damped downward translation + proportional fade
             Box(
@@ -573,6 +655,7 @@ fun TurntablePlayerScreen(
                     isPlaying = uiState.isPlaying,
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
+            }
             }
         }
 
@@ -1262,8 +1345,10 @@ private fun LandscapeMainPlayerLayout(
                     .fillMaxHeight()
                     .padding(end = 6.dp)
             ) {
-                val tonearmHeight = (maxHeight * 0.88f).coerceIn(130.dp, 260.dp)
-                val tonearmWidth = (tonearmHeight * 0.36f).coerceIn(54.dp, 92.dp)
+                val geom = computeLandscapeTurntableGeometry(
+                    containerWidth = maxWidth,
+                    containerHeight = maxHeight
+                )
 
                 VinylAlbumCenterpiece(
                     track = currentTrack,
@@ -1277,9 +1362,14 @@ private fun LandscapeMainPlayerLayout(
 
                 TonearmOverlay(
                     isPlaying = uiState.isPlaying,
-                    heightDp = tonearmHeight,
-                    widthDp = tonearmWidth,
-                    modifier = Modifier.align(Alignment.TopEnd)
+                    heightDp = geom.tonearmHeight,
+                    widthDp = geom.tonearmWidth,
+                    playingAngle = 11.5f,
+                    restAngle = -10.0f,
+                    scaleDetails = true,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset(x = geom.tonearmLeftX, y = geom.tonearmTopY)
                 )
             }
 

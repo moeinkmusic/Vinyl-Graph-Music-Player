@@ -35,6 +35,7 @@
 -keep class com.example.audio.BrowseCategory { *; }
 -keep class com.example.audio.EqPreset { *; }
 -keep class com.example.audio.SleepTimerMinutes { *; }
+-keep class com.example.audio.ThemeId { *; }
 -keep class com.example.audio.CustomPlaylist { *; }
 -keep class com.example.audio.CustomEqProfile { *; }
 -keep class com.example.audio.CustomScanFolder { *; }

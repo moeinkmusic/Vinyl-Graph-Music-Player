@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,12 +29,44 @@ import com.example.ui.TurntablePlayerScreen
 import com.example.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
+    private val playerViewModel: PlayerViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            TurntableApp()
+        if (savedInstanceState == null) {
+            handleOpenWithIntent(intent)
         }
+        setContent {
+            TurntableApp(playerViewModel = playerViewModel)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenWithIntent(intent)
+    }
+
+    private fun handleOpenWithIntent(incomingIntent: Intent?) {
+        if (incomingIntent?.action != Intent.ACTION_VIEW) return
+        if (incomingIntent.getBooleanExtra(EXTRA_VIEW_INTENT_HANDLED, false)) return
+        val uri = incomingIntent.data ?: return
+        incomingIntent.putExtra(EXTRA_VIEW_INTENT_HANDLED, true)
+        if ((incomingIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+        }
+        playerViewModel.playExternalAudioUri(uri)
+    }
+
+    private companion object {
+        const val EXTRA_VIEW_INTENT_HANDLED = "com.example.extra.VIEW_INTENT_HANDLED"
     }
 }
 
@@ -194,6 +227,8 @@ private fun TurntableAppContent(
         onSetEffectsBypassEnabled = playerViewModel::setEffectsBypassEnabled,
         onSetMonoEnabled = playerViewModel::setMonoEnabled,
         onToggleLightTheme = playerViewModel::setLightTheme,
+        onToggleThemesScreen = playerViewModel::toggleThemesScreen,
+        onSelectTheme = playerViewModel::selectTheme,
         onToggleGapless = playerViewModel::setGaplessPlayback,
         onToggleHaptics = playerViewModel::toggleHapticFeedback,
         onTogglePowerSaving = playerViewModel::setPowerSaving,

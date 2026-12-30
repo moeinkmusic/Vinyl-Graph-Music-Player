@@ -108,7 +108,8 @@ fun EqSegmentedTabBar(
     hapticsEnabled: Boolean,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    barHeight: androidx.compose.ui.unit.Dp = 48.dp
+    barHeight: androidx.compose.ui.unit.Dp = 48.dp,
+    compactMode: Boolean = false
 ) {
     val colors = LocalVinylColors.current
     val haptic = LocalHapticFeedback.current
@@ -117,14 +118,14 @@ fun EqSegmentedTabBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 2.dp)
+            .padding(top = if (compactMode) 0.dp else 2.dp)
             .testTag("eq_segmented_tab_bar")
     ) {
         // Metallic outer recessed housing
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 5.dp)
+                .padding(top = if (compactMode) 3.dp else 5.dp)
                 .height(barHeight)
                 .shadow(elevation = 6.dp, shape = RoundedCornerShape(9.dp))
                 .clip(RoundedCornerShape(9.dp))
@@ -275,9 +276,9 @@ fun EqSegmentedTabBar(
                         text = title,
                         style = TabularMonospaceStyle.copy(
                             color = textColor,
-                            fontSize = 13.5.sp,
+                            fontSize = if (compactMode) 12.sp else 13.5.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            letterSpacing = 1.1.sp
+                            letterSpacing = if (compactMode) 0.9.sp else 1.1.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -293,13 +294,13 @@ fun EqSegmentedTabBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(10.dp),
+                        .height(if (compactMode) 7.dp else 10.dp),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     if (isSelected) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
+                        Canvas(modifier = Modifier.size(if (compactMode) 12.dp else 16.dp)) {
                             val center = Offset(size.width / 2f, size.height * 0.34f)
-                            val dotR = 3.2.dp.toPx()
+                            val dotR = (if (compactMode) 2.4f else 3.2f).dp.toPx()
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(

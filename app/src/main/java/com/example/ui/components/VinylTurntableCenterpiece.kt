@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -130,14 +131,16 @@ fun VinylAlbumCenterpiece(
             .testTag("vinyl_album_centerpiece")
     ) {
         val containerWidth = maxWidth
-        val albumSize = if (isLandscape) {
-            minOf(maxHeight * 0.92f, containerWidth * 0.72f).coerceIn(100.dp, 340.dp)
+        val landscapeGeom = if (isLandscape) {
+            computeLandscapeTurntableGeometry(containerWidth = containerWidth, containerHeight = maxHeight)
         } else {
-            (containerWidth * 0.77f).coerceAtMost(320.dp)
+            null
         }
-        val vinylDiameter = albumSize * 0.90f
-        val vinylOffsetX = if (isLandscape) {
-            (albumSize * 0.42f).coerceAtMost((containerWidth - vinylDiameter - 4.dp).coerceAtLeast(albumSize * 0.18f))
+        val albumSize = landscapeGeom?.albumSize ?: (containerWidth * 0.77f).coerceAtMost(320.dp)
+        val vinylDiameter = landscapeGeom?.vinylDiameter ?: (albumSize * 0.90f)
+        val albumOffsetX = landscapeGeom?.albumStartX ?: 0.dp
+        val vinylOffsetX = if (landscapeGeom != null) {
+            landscapeGeom.vinylOffsetX
         } else {
             (containerWidth - vinylDiameter - 2.dp).coerceAtLeast(albumSize * 0.35f)
         }
@@ -177,6 +180,7 @@ fun VinylAlbumCenterpiece(
             Box(
                 modifier = Modifier
                     .size(albumSize)
+                    .offset(x = albumOffsetX)
                     .align(Alignment.CenterStart)
                     .shadow(elevation = 14.dp, clip = false)
                     .background(colors.albumFrameBg)
@@ -403,6 +407,62 @@ private fun DrawScope.drawStaticVinylDisc() {
     )
 }
 
+internal data class LandscapeTurntableGeometry(
+    val albumSize: Dp,
+    val albumStartX: Dp,
+    val vinylDiameter: Dp,
+    val vinylOffsetX: Dp,
+    val vinylCenterX: Dp,
+    val vinylCenterY: Dp,
+    val vinylRadius: Dp,
+    val tonearmWidth: Dp,
+    val tonearmHeight: Dp,
+    val tonearmLeftX: Dp,
+    val tonearmTopY: Dp
+)
+
+internal fun computeLandscapeTurntableGeometry(
+    containerWidth: Dp,
+    containerHeight: Dp
+): LandscapeTurntableGeometry {
+    val albumSize = minOf(containerHeight * 0.90f, containerWidth * 0.70f).coerceIn(100.dp, 340.dp)
+    val vinylDiameter = albumSize * 0.90f
+    val vinylRadius = vinylDiameter / 2f
+    val maxRelVinylOffset = (containerWidth - vinylDiameter - 6.dp).coerceAtLeast(albumSize * 0.18f)
+    val relVinylOffsetX = (albumSize * 0.42f).coerceAtMost(maxRelVinylOffset)
+    val armOverhangRight = (vinylRadius * 0.18f).coerceAtLeast(10.dp)
+    val totalVisualWidth = relVinylOffsetX + vinylDiameter + armOverhangRight
+    val albumStartX = ((containerWidth - totalVisualWidth) / 2f).coerceAtLeast(0.dp)
+    val vinylOffsetX = albumStartX + relVinylOffsetX
+    val vinylCenterX = vinylOffsetX + vinylRadius
+    val vinylCenterY = containerHeight / 2f
+
+    // Lock tonearm size & gimbal pivot dynamically to the vinyl disc radius
+    val tonearmHeight = (vinylDiameter * 0.96f).coerceIn(120.dp, 260.dp)
+    val tonearmWidth = (tonearmHeight * 0.36f).coerceIn(50.dp, 96.dp)
+    val scaleFactor = (tonearmHeight.value / 270f).coerceIn(0.55f, 1.15f)
+    val pivotOffsetInArmX = tonearmWidth * 0.56f
+    val pivotOffsetInArmY = (38f * scaleFactor).dp
+
+    val maxPivotX = (containerWidth - tonearmWidth * 0.44f).coerceAtLeast(pivotOffsetInArmX)
+    val desiredPivotX = (vinylCenterX + vinylRadius * 0.96f).coerceIn(pivotOffsetInArmX, maxPivotX)
+    val desiredPivotY = (vinylCenterY - vinylRadius * 0.92f).coerceAtLeast(pivotOffsetInArmY + 2.dp)
+
+    return LandscapeTurntableGeometry(
+        albumSize = albumSize,
+        albumStartX = albumStartX,
+        vinylDiameter = vinylDiameter,
+        vinylOffsetX = vinylOffsetX,
+        vinylCenterX = vinylCenterX,
+        vinylCenterY = vinylCenterY,
+        vinylRadius = vinylRadius,
+        tonearmWidth = tonearmWidth,
+        tonearmHeight = tonearmHeight,
+        tonearmLeftX = (desiredPivotX - pivotOffsetInArmX).coerceAtLeast(0.dp),
+        tonearmTopY = (desiredPivotY - pivotOffsetInArmY).coerceAtLeast(0.dp)
+    )
+}
+
 /**
  * Draws the classic metallic mechanical tonearm pivot in the top-right corner and its slender
  * S-shaped tubular arm extending down onto the peeking vinyl grooves when playing,
@@ -412,16 +472,20 @@ private fun DrawScope.drawStaticVinylDisc() {
 fun TonearmOverlay(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    heightDp: androidx.compose.ui.unit.Dp = 270.dp,
-    widthDp: androidx.compose.ui.unit.Dp = 96.dp
+    heightDp: Dp = 270.dp,
+    widthDp: Dp = 96.dp,
+    playingAngle: Float = 0f,
+    restAngle: Float = -8.5f,
+    scaleDetails: Boolean = false
 ) {
     val colors = LocalVinylColors.current
     val armAngleState = animateFloatAsState(
-        targetValue = if (isPlaying) 0f else -8.5f,
+        targetValue = if (isPlaying) playingAngle else restAngle,
         animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
         label = "tonearmAngle"
     )
     val scaleFactor = (heightDp.value / 270f).coerceIn(0.55f, 1.15f)
+    val detailScale = if (scaleDetails) scaleFactor else 1f
     val pivotYDp = (38f * scaleFactor).dp
     val baseRadiusDp = (21f * scaleFactor).dp
 
@@ -502,57 +566,57 @@ fun TonearmOverlay(
                     )
                     val cwStroke = Stroke(width = 0.8.dp.toPx())
 
-                    val armEnd = Offset(pivotCenter.x - 10.dp.toPx(), size.height * 0.72f)
+                    val armEnd = Offset(pivotCenter.x - (10f * detailScale).dp.toPx(), size.height * 0.72f)
                     val armShadowPath = Path().apply {
-                        moveTo(pivotCenter.x + 2.dp.toPx(), pivotCenter.y + 4.dp.toPx())
+                        moveTo(pivotCenter.x + (2f * detailScale).dp.toPx(), pivotCenter.y + (4f * detailScale).dp.toPx())
                         cubicTo(
-                            pivotCenter.x + 4.dp.toPx(), size.height * 0.34f,
-                            pivotCenter.x + 22.dp.toPx(), size.height * 0.54f,
-                            armEnd.x + 2.dp.toPx(), armEnd.y + 4.dp.toPx()
+                            pivotCenter.x + (4f * detailScale).dp.toPx(), size.height * 0.34f,
+                            pivotCenter.x + (22f * detailScale).dp.toPx(), size.height * 0.54f,
+                            armEnd.x + (2f * detailScale).dp.toPx(), armEnd.y + (4f * detailScale).dp.toPx()
                         )
                     }
                     val armPath = Path().apply {
                         moveTo(pivotCenter.x, pivotCenter.y)
                         cubicTo(
-                            pivotCenter.x + 2.dp.toPx(), size.height * 0.34f,
-                            pivotCenter.x + 20.dp.toPx(), size.height * 0.54f,
+                            pivotCenter.x + (2f * detailScale).dp.toPx(), size.height * 0.34f,
+                            pivotCenter.x + (20f * detailScale).dp.toPx(), size.height * 0.54f,
                             armEnd.x, armEnd.y
                         )
                     }
-                    val armShadowStroke = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
-                    val armBodyStroke = Stroke(width = 4.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    val armHighlightStroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val armShadowStroke = Stroke(width = (5.5f * detailScale).dp.toPx(), cap = StrokeCap.Round)
+                    val armBodyStroke = Stroke(width = (4.2f * detailScale).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val armHighlightStroke = Stroke(width = (1.6f * detailScale).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     val pivotCapBrush = Brush.radialGradient(
                         colors = listOf(Color(0xFFD8D8D8), Color(0xFF707070), Color(0xFF2C2C2C)),
-                        center = Offset(pivotCenter.x - 1.5.dp.toPx(), pivotCenter.y - 1.5.dp.toPx()),
-                        radius = 7.dp.toPx()
+                        center = Offset(pivotCenter.x - (1.5f * detailScale).dp.toPx(), pivotCenter.y - (1.5f * detailScale).dp.toPx()),
+                        radius = (7f * detailScale).dp.toPx()
                     )
-                    val hsWidth = 10.dp.toPx()
-                    val hsHeight = 26.dp.toPx()
-                    val hsTopLeft = Offset(armEnd.x - hsWidth / 2f, armEnd.y - 2.dp.toPx())
+                    val hsWidth = (10f * detailScale).dp.toPx()
+                    val hsHeight = (26f * detailScale).dp.toPx()
+                    val hsTopLeft = Offset(armEnd.x - hsWidth / 2f, armEnd.y - (2f * detailScale).dp.toPx())
                     val hsSize = Size(hsWidth, hsHeight)
-                    val hsCorner = CornerRadius(2.dp.toPx())
+                    val hsCorner = CornerRadius((2f * detailScale).dp.toPx())
                     val hsBrush = Brush.verticalGradient(
                         colors = listOf(Color(0xFF2C2C2C), Color(0xFF151515)),
                         startY = hsTopLeft.y,
                         endY = hsTopLeft.y + hsHeight
                     )
                     val hsStroke = Stroke(width = 0.9.dp.toPx())
-                    val collarTopLeft = Offset(armEnd.x - 3.dp.toPx(), armEnd.y - 4.dp.toPx())
-                    val collarSize = Size(6.dp.toPx(), 4.dp.toPx())
+                    val collarTopLeft = Offset(armEnd.x - (3f * detailScale).dp.toPx(), armEnd.y - (4f * detailScale).dp.toPx())
+                    val collarSize = Size((6f * detailScale).dp.toPx(), (4f * detailScale).dp.toPx())
                     val collarCorner = CornerRadius(1.dp.toPx())
                     val liftStart = Offset(hsTopLeft.x + hsWidth, hsTopLeft.y + hsHeight * 0.55f)
-                    val liftEnd = Offset(hsTopLeft.x + hsWidth + 4.dp.toPx(), hsTopLeft.y + hsHeight * 0.45f)
-                    val liftStroke = 1.5.dp.toPx()
-                    val pinY = hsTopLeft.y + hsHeight - 5.dp.toPx()
-                    val pinSize = Size(1.6.dp.toPx(), 3.2.dp.toPx())
+                    val liftEnd = Offset(hsTopLeft.x + hsWidth + (4f * detailScale).dp.toPx(), hsTopLeft.y + hsHeight * 0.45f)
+                    val liftStroke = (1.5f * detailScale).dp.toPx()
+                    val pinY = hsTopLeft.y + hsHeight - (5f * detailScale).dp.toPx()
+                    val pinSize = Size((1.6f * detailScale).dp.toPx(), (3.2f * detailScale).dp.toPx())
 
                     onDrawBehind {
                         drawLine(
                             color = Color(0xFF7A7A7A),
                             start = Offset(pivotCenter.x, cwTopLeft.y + cwHeight),
                             end = pivotCenter,
-                            strokeWidth = 4.dp.toPx()
+                            strokeWidth = (4f * detailScale).dp.toPx()
                         )
                         drawRoundRect(
                             brush = cwBrush,
@@ -584,12 +648,12 @@ fun TonearmOverlay(
                         )
                         drawCircle(
                             brush = pivotCapBrush,
-                            radius = 6.5.dp.toPx(),
+                            radius = (6.5f * detailScale).dp.toPx(),
                             center = pivotCenter
                         )
                         drawCircle(
                             color = Color(0xFF1A1A1A),
-                            radius = 2.dp.toPx(),
+                            radius = (2f * detailScale).dp.toPx(),
                             center = pivotCenter
                         )
                         rotate(degrees = 24f, pivot = armEnd) {
@@ -621,12 +685,12 @@ fun TonearmOverlay(
                             )
                             drawRect(
                                 color = Color(0xFFDCDCDC),
-                                topLeft = Offset(hsTopLeft.x + 2.2.dp.toPx(), pinY),
+                                topLeft = Offset(hsTopLeft.x + (2.2f * detailScale).dp.toPx(), pinY),
                                 size = pinSize
                             )
                             drawRect(
                                 color = Color(0xFFDCDCDC),
-                                topLeft = Offset(hsTopLeft.x + hsWidth - 3.8.dp.toPx(), pinY),
+                                topLeft = Offset(hsTopLeft.x + hsWidth - (3.8f * detailScale).dp.toPx(), pinY),
                                 size = pinSize
                             )
                         }
