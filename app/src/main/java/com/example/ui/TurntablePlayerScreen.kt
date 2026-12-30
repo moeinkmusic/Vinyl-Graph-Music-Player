@@ -76,6 +76,7 @@ import com.example.audio.RepeatOption
 import com.example.audio.SleepTimerMinutes
 import com.example.audio.ThemeId
 import com.example.ui.turntables.BrushedStudioDeck
+import com.example.ui.turntables.Fv33SmokeDeck
 import com.example.ui.turntables.MinimalMatteDeck
 import com.example.ui.turntables.NordicWoodDeck
 import com.example.ui.turntables.VintageOakDeck
@@ -125,6 +126,7 @@ fun TurntablePlayerScreen(
     },
     onSetDrillDown: (LibraryDrillDown?) -> Unit = {},
     onSelectTrack: (AudioTrack) -> Unit,
+    onLoadTrackParked: (AudioTrack) -> Unit = onSelectTrack,
     onPlayTrackWithQueue: (AudioTrack, List<AudioTrack>, String) -> Unit,
     onToggleSettings: (Boolean) -> Unit,
     onToggleAboutUs: (Boolean) -> Unit,
@@ -473,84 +475,7 @@ fun TurntablePlayerScreen(
                 }
             }
 
-        when (uiState.selectedTheme) {
-            ThemeId.NORDIC_WOOD -> NordicWoodDeck(
-                uiState = uiState,
-                currentTrack = currentTrack,
-                onTogglePlayPause = onTogglePlayPause,
-                onSkipPrevious = onSkipPrevious,
-                onSkipNext = onSkipNext,
-                onSeekFraction = onSeekFraction,
-                onSelectSpeedRpm = onSetEffectsSpeedRpm,
-                onOpenSettings = { onToggleSettings(true) },
-                onOpenLibrary = onReturnToLastLibrary,
-                onOpenEq = { onToggleEq(true) },
-                onPollPositionMs = onPollPositionMs,
-                modifier = swipeLayerModifier
-            )
-            ThemeId.BRUSHED_STUDIO -> BrushedStudioDeck(
-                uiState = uiState,
-                currentTrack = currentTrack,
-                onTogglePlayPause = onTogglePlayPause,
-                onSkipPrevious = onSkipPrevious,
-                onSkipNext = onSkipNext,
-                onSeekFraction = onSeekFraction,
-                onSelectSpeedRpm = onSetEffectsSpeedRpm,
-                onOpenSettings = { onToggleSettings(true) },
-                onOpenLibrary = onReturnToLastLibrary,
-                onOpenEq = { onToggleEq(true) },
-                onPollPositionMs = onPollPositionMs,
-                modifier = swipeLayerModifier
-            )
-            ThemeId.MINIMAL_MATTE -> MinimalMatteDeck(
-                uiState = uiState,
-                currentTrack = currentTrack,
-                onTogglePlayPause = onTogglePlayPause,
-                onSkipPrevious = onSkipPrevious,
-                onSkipNext = onSkipNext,
-                onSeekFraction = onSeekFraction,
-                onOpenSettings = { onToggleSettings(true) },
-                onOpenLibrary = onReturnToLastLibrary,
-                onOpenEq = { onToggleEq(true) },
-                onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
-                onPollPositionMs = onPollPositionMs,
-                modifier = swipeLayerModifier
-            )
-            ThemeId.VINTAGE_OAK -> VintageOakDeck(
-                uiState = uiState,
-                currentTrack = currentTrack,
-                onTogglePlayPause = onTogglePlayPause,
-                onSkipPrevious = onSkipPrevious,
-                onSkipNext = onSkipNext,
-                onSeekFraction = onSeekFraction,
-                onSelectSpeedRpm = onSetEffectsSpeedRpm,
-                onOpenRepeat = { onToggleRepeatDialog(true) },
-                onOpenSettings = { onToggleSettings(true) },
-                onOpenLibrary = onReturnToLastLibrary,
-                onOpenEq = { onToggleEq(true) },
-                onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
-                onPollPositionMs = onPollPositionMs,
-                modifier = swipeLayerModifier
-            )
-            ThemeId.CLASSIC_DARK, ThemeId.CLASSIC_LIGHT -> if (isLandscape) {
-                LandscapeMainPlayerLayout(
-                    uiState = uiState,
-                    currentTrack = currentTrack,
-                    colors = colors,
-                    onToggleSettings = { onToggleSettings(true) },
-                    onCategoryClick = onToggleBrowseCategory,
-                    onOpenPlaylists = onOpenMyPlaylists,
-                    onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
-                    onPollPositionMs = onPollPositionMs,
-                    onSeekFraction = onSeekFraction,
-                    onPrevClick = onSkipPrevious,
-                    onPlayPauseClick = onTogglePlayPause,
-                    onNextClick = onSkipNext,
-                    onRepeatClick = { onToggleRepeatDialog(true) },
-                    onEqClick = { onToggleEq(true) },
-                    modifier = swipeLayerModifier
-                )
-            } else {
+        val renderDefaultPortrait = @Composable {
             // Main hardware faceplate container (strictly inside screen bounds, responsive up to 520.dp)
             // Single GPU-accelerated graphicsLayer applies damped downward translation + proportional fade
             Box(
@@ -656,6 +581,104 @@ fun TurntablePlayerScreen(
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
             }
+        }
+
+        when (uiState.selectedTheme) {
+            ThemeId.FV33_SMOKE -> if (isLandscape) {
+                Fv33SmokeDeck(
+                    uiState = uiState,
+                    currentTrack = currentTrack,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSkipPrevious = onSkipPrevious,
+                    onSkipNext = onSkipNext,
+                    onSeekFraction = onSeekFraction,
+                    onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                    onLoadTrackParked = onLoadTrackParked,
+                    onOpenSettings = { onToggleSettings(true) },
+                    onPollPositionMs = onPollPositionMs,
+                    modifier = swipeLayerModifier
+                )
+            } else {
+                renderDefaultPortrait()
+            }
+            ThemeId.NORDIC_WOOD -> NordicWoodDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.BRUSHED_STUDIO -> BrushedStudioDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.MINIMAL_MATTE -> MinimalMatteDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.VINTAGE_OAK -> VintageOakDeck(
+                uiState = uiState,
+                currentTrack = currentTrack,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSeekFraction = onSeekFraction,
+                onSelectSpeedRpm = onSetEffectsSpeedRpm,
+                onOpenRepeat = { onToggleRepeatDialog(true) },
+                onOpenSettings = { onToggleSettings(true) },
+                onOpenLibrary = onReturnToLastLibrary,
+                onOpenEq = { onToggleEq(true) },
+                onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                onPollPositionMs = onPollPositionMs,
+                modifier = swipeLayerModifier
+            )
+            ThemeId.CLASSIC_DARK, ThemeId.CLASSIC_LIGHT -> if (isLandscape) {
+                LandscapeMainPlayerLayout(
+                    uiState = uiState,
+                    currentTrack = currentTrack,
+                    colors = colors,
+                    onToggleSettings = { onToggleSettings(true) },
+                    onCategoryClick = onToggleBrowseCategory,
+                    onOpenPlaylists = onOpenMyPlaylists,
+                    onOpenTrackOptions = { onToggleTrackOptionsDialog(true) },
+                    onPollPositionMs = onPollPositionMs,
+                    onSeekFraction = onSeekFraction,
+                    onPrevClick = onSkipPrevious,
+                    onPlayPauseClick = onTogglePlayPause,
+                    onNextClick = onSkipNext,
+                    onRepeatClick = { onToggleRepeatDialog(true) },
+                    onEqClick = { onToggleEq(true) },
+                    modifier = swipeLayerModifier
+                )
+            } else {
+                renderDefaultPortrait()
             }
         }
 

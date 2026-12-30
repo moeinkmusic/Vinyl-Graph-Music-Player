@@ -189,6 +189,7 @@ private fun TurntableAppContent(
         onReturnToLastLibrary = playerViewModel::openLastOpenedLibraryRoute,
         onSetDrillDown = playerViewModel::setLibraryDrillDown,
         onSelectTrack = playerViewModel::selectTrack,
+        onLoadTrackParked = playerViewModel::loadTrackParked,
         onPlayTrackWithQueue = { track, queue, queueContext ->
             playerViewModel.selectTrackWithQueue(
                 track = track,

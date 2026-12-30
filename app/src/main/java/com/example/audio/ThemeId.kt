@@ -47,6 +47,12 @@ enum class ThemeId(
         subtitle = "Vertical oak deck & strobe platter",
         orientationLabel = "PORTRAIT",
         usesLightChrome = true
+    ),
+    FV33_SMOKE(
+        displayName = "FV-33 Smoke",
+        subtitle = "Photorealistic brushed deck & cyan LCD",
+        orientationLabel = "LANDSCAPE",
+        usesLightChrome = false
     );
 
     companion object {

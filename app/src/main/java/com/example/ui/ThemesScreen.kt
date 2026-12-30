@@ -177,7 +177,7 @@ fun ThemesScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "6 DECKS READY",
+                    text = "7 DECKS READY",
                     style = TabularMonospaceStyle.copy(
                         color = colors.accentText,
                         fontSize = 11.sp,
@@ -496,6 +496,40 @@ private fun DrawScope.drawThemeMiniThumbnail(theme: ThemeId) {
                 drawCircle(Color(0xFF1F160E), if (idx == 2) 6.5f else 5f, Offset(w * fx, h * 0.93f))
                 drawCircle(Color(0xFFDAB787), if (idx == 2) 4.8f else 3.6f, Offset(w * fx, h * 0.93f))
             }
+        }
+        ThemeId.FV33_SMOKE -> {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF282B31), Color(0xFF17191D), Color(0xFF111216))))
+            var y = 2f
+            while (y < h) {
+                drawLine(Color(0x14FFFFFF), Offset(0f, y), Offset(w, y), strokeWidth = 0.8f)
+                y += 3.5f
+            }
+            // Strobe-rimmed vinyl platter on left
+            val c = Offset(w * 0.29f, h * 0.50f)
+            val r = h * 0.39f
+            drawCircle(Color(0xFF07080A), r, c)
+            drawCircle(Color(0xFF8C929C), r, c, style = Stroke(1.8f))
+            drawCircle(Color(0xFF2A2E35), r * 0.34f, c)
+            drawCircle(Color(0xFFD0D4DC), r * 0.06f, c)
+            // Straight chrome gimbal tonearm adjacent to platter
+            val p = Offset(w * 0.56f, h * 0.22f)
+            drawCircle(Color(0xFFB5BAC4), h * 0.085f, p)
+            drawLine(Color(0xFFE0E4EB), p, Offset(w * 0.43f, h * 0.68f), strokeWidth = 2.4f, cap = StrokeCap.Round)
+            // Right cyan LCD panel + metal buttons
+            drawRoundRect(Color(0xFF050C12), Offset(w * 0.68f, h * 0.14f), Size(w * 0.26f, h * 0.22f), CornerRadius(2.5f))
+            drawLine(Color(0xFF38BDF8), Offset(w * 0.71f, h * 0.21f), Offset(w * 0.90f, h * 0.21f), strokeWidth = 2.2f)
+            drawLine(Color(0xFF0EA5E9), Offset(w * 0.71f, h * 0.29f), Offset(w * 0.86f, h * 0.29f), strokeWidth = 1.4f)
+            // A/B + RPM buttons
+            drawRoundRect(Color(0xFF3E424A), Offset(w * 0.68f, h * 0.42f), Size(w * 0.12f, h * 0.09f), CornerRadius(1.5f))
+            drawRoundRect(Color(0xFF3E424A), Offset(w * 0.82f, h * 0.42f), Size(w * 0.12f, h * 0.09f), CornerRadius(1.5f))
+            drawRoundRect(Color(0xFF383C44), Offset(w * 0.68f, h * 0.55f), Size(w * 0.075f, h * 0.09f), CornerRadius(1.5f))
+            drawRoundRect(Color(0xFF383C44), Offset(w * 0.775f, h * 0.55f), Size(w * 0.075f, h * 0.09f), CornerRadius(1.5f))
+            drawRoundRect(Color(0xFF383C44), Offset(w * 0.865f, h * 0.55f), Size(w * 0.075f, h * 0.09f), CornerRadius(1.5f))
+            // START · STOP button with cyan/orange LED
+            drawRoundRect(Color(0xFF343840), Offset(w * 0.68f, h * 0.68f), Size(w * 0.26f, h * 0.15f), CornerRadius(2.5f))
+            drawCircle(Color(0xFFFF6B1A), 2.3f, Offset(w * 0.91f, h * 0.71f))
+            // Vertical brown leather RECORDS tab on left edge
+            drawRoundRect(Color(0xFF6B4226), Offset(0f, h * 0.34f), Size(w * 0.05f, h * 0.32f), CornerRadius(2f))
         }
     }
 }

@@ -1501,6 +1501,41 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    /**
+     * Loads the selected track onto the player queue while keeping playback parked (paused),
+     * ready for the user to manually start playback (e.g. via FV-33 Smoke START · STOP).
+     */
+    fun loadTrackParked(track: AudioTrack) {
+        val sortedAll = _uiState.value.allTracks.sortedWith { a, b ->
+            EnglishAlphabeticalComparator.compare(a.title, b.title)
+        }.ifEmpty { listOf(track) }
+        val index = sortedAll.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        simulatedPositionMs = 0L
+        lastSimulatedPollElapsedMs = SystemClock.elapsedRealtime()
+        PlaybackService.updateActiveItemIndex(index)
+        _uiState.update { state ->
+            state.copy(
+                activeQueue = sortedAll,
+                activeQueueContext = "ALL_SONGS",
+                currentTrack = track,
+                currentPositionMs = 0L,
+                seekGeneration = state.seekGeneration + 1,
+                durationMs = track.durationMs,
+                isPlaying = false
+            )
+        }
+        loadTechnicalMetadataForTrack(track)
+        persistPlaybackSnapshotAsync(track = track, queueContext = "ALL_SONGS", positionMs = 0L)
+        if (mediaController != null) {
+            prepareQueueInPlayer(
+                queue = sortedAll,
+                startIndex = index,
+                startPositionMs = 0L,
+                playWhenReady = false
+            )
+        }
+    }
+
     private fun selectTrackFromQueue(
         track: AudioTrack,
         queue: List<AudioTrack>,
